@@ -110,6 +110,15 @@ Scoring: a glass scores its fill percentage, a spill scores 0, and the day is th
 
 **How the numbers stay true.** Only figures that can't quietly change go in: retired players and drivers, finished TV series, closed Broadway shows, past auctions, completed tournaments and voyages, and tables that add up exactly (the Super Bowl and Champions League totals match the number of finals played). Active players were left out on purpose, so there's no Messi, Djokovic, Joe Root or Scottie Scheffler until their careers end or you add a dated snapshot. Figures people argue about (country areas, river lengths, volcano heights, war start dates) are out too. Journey lengths and ages are worked out from start and end dates in Python rather than typed in, except for ancient figures (Augustus, Caesar, Cleopatra, Alexander), Shakespeare and Joan of Arc, whose ages are the ones usually given.
 
+**What was checked against a source (6 December 2026).**
+- Test runs: all 67 players match ESPNcricinfo's Statsguru exactly.
+- Famous lives: all 62 ages agree with Wikidata's birth and death dates.
+- Compared with Wikidata: ship lengths, painting sizes, TV episode counts, bridge, canal and wall lengths, the newer moon and asteroid sizes, and the Apollo, Gemini, Vostok and Friendship 7 mission times. Small differences were corrected.
+- Women's golf majors: all 20 match Wikipedia's LPGA list.
+- Dropped because sources disagree: the Trans-Canada Highway, the first transcontinental railroad, the Gokstad ship, Nereid and Mr. Bean. Scrubs was dropped because it has a revival under way.
+- Kept where Wikidata differs from Wikipedia's widely quoted figure: the Mona Lisa (77 × 53 cm), The Last Supper (460 × 880 cm), The School of Athens (500 × 770 cm), The Last Judgment (1,370 × 1,200 cm) and The Office (201 episodes). Frescoes and panels get measured in different ways.
+- Not yet checked against a source: men's golf majors, song lengths, speed records, and the dates behind Great journeys (apart from the space missions above).
+
 **Notes on specific decks.** The sugar deck uses Action on Sugar's survey of UK sharing bags (December 2017 to January 2018), because no single source gives per-bar figures for enough bars. The bag size is in each card's name, which turns it into a good estimation puzzle. Flight distances are worked out from airport coordinates in OurAirports' open data, so they're as-the-crow-flies, not flight paths. Song lengths are album versions unless the card says otherwise.
 
 **Keep it fresh:** box office changes while films are in cinemas, so refresh that deck monthly. Population updates once a year when the World Bank publishes. After any data change, run `python3 tools/build_decks.py`, then `node tools/test_engine.js`, then `python3 tools/build.py`. Any change to the decks reshuffles the days from launch day onwards, including today's glasses, so deploy just after midnight, Malaysia time, when the fewest people are mid-game. Players can't see past days, so nothing visible breaks.

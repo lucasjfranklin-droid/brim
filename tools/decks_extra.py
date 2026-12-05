@@ -139,10 +139,10 @@ Ever Given | 399.94 | Blocked the Suez Canal in 2021
 Emma Maersk | 397.7 |
 Icon of the Seas | 364.75 | The largest cruise ship when launched in 2024
 Queen Mary 2 | 345 |
-USS Enterprise (CVN-65) | 342.3 | The first nuclear-powered aircraft carrier
+USS Enterprise (CVN-65) | 342 | The first nuclear-powered aircraft carrier
 USS Gerald R. Ford | 337 |
 USS Nimitz | 332.8 |
-SS Normandie | 313.75 |
+SS Normandie | 313.6 |
 RMS Queen Mary | 310.7 |
 SS United States | 301.75 | Still holds the Blue Riband, from 1952
 Queen Elizabeth 2 | 293.5 |
@@ -163,18 +163,15 @@ USS Constitution | 93 | The oldest commissioned warship still afloat
 Endurance | 43.9 | Shackleton's ship, found in 2022
 Khufu ship | 43.6 | Buried beside the Great Pyramid
 HMS Beagle | 27.5 | Darwin's ship
-Gokstad ship | 23.24 | A Viking ship from about 890
 Oseberg ship | 21.5 | A Viking burial ship
 """)
 
 BUILDS = rows("""
 Great Wall of China | 21196 | All of its walls together
 Trans-Siberian Railway | 9289 | Moscow to Vladivostok
-Trans-Canada Highway | 7821 |
 Route 66 | 3940 | Chicago to Santa Monica, retired in 1985
-First Transcontinental Railroad | 3077 | Finished with a golden spike in 1869
 Grand Canal of China | 1776 | The longest canal in the world
-Erie Canal | 584 |
+Erie Canal | 584 | As first built, in 1825
 Canal du Midi | 240 |
 Suez Canal | 193.3 |
 Danyang–Kunshan Grand Bridge | 164.8 | The longest bridge in the world
@@ -191,7 +188,7 @@ Penang Second Bridge | 24 |
 Penang Bridge | 13.5 |
 Øresund Bridge | 7.845 |
 Corinth Canal | 6.4 |
-Brooklyn Bridge | 1.834 |
+Brooklyn Bridge | 1.825 |
 Millau Viaduct | 2.46 | The tallest bridge in the world
 Golden Gate Bridge | 2.737 |
 Three Gorges Dam | 2.335 |
@@ -285,7 +282,7 @@ Spirit of Australia, 1978 | 511.1 | The water speed record, still standing
 Bugatti Chiron Super Sport 300+, 2019 | 490.5 |
 Blue Bird, 1935 | 484.6 | The first car past 300 mph
 Eurocopter X3, 2013 | 472 | A helicopter record
-Shanghai maglev | 431 |
+Shanghai maglev, 2004 | 431 | Its top speed in passenger service
 Rimac Nevera electric car, 2022 | 412 |
 Peregrine falcon, diving | 389 | The fastest animal
 Eurostar | 300 | Its everyday top speed
@@ -304,7 +301,7 @@ Todd Reichert's pedal-powered bike, 2016 | 144.2 | The human-powered speed recor
 Hindenburg airship | 135 |
 Vestas Sailrocket 2, 2012 | 121.2 | The sailing speed record
 Shanghai Tower lifts | 74 |
-Ford Model T | 72 |
+Ford Model T | 72 | Flat out, at about 45 mph
 Winning Brew, racehorse, 2008 | 70.8 |
 Stephenson's Rocket, 1829 | 47 |
 Usain Bolt, 2009 | 44.7 | His top speed in the 100 m world record
@@ -468,7 +465,6 @@ The X-Files | 218 |
 Everybody Loves Raymond | 210 |
 How I Met Your Mother | 208 |
 The Office (US) | 201 |
-Scrubs | 182 |
 Seinfeld | 180 |
 Gilmore Girls | 153 |
 Brooklyn Nine-Nine | 153 |
@@ -495,9 +491,8 @@ Succession | 39 |
 Death Note | 37 |
 Peaky Blinders | 36 |
 Dark | 26 |
-Blackadder | 24 |
+Blackadder | 24 | The four series, not counting the specials
 Squid Game | 22 |
-Mr. Bean | 15 |
 Sherlock | 13 |
 Fawlty Towers | 12 | Only 12, and still a classic
 Fleabag | 12 |
@@ -668,23 +663,23 @@ def decks():
         dict(id="journeys", name="Great journeys", shelf="history", title="Travel {T} days on history's great journeys", sfx="days", dp="auto",
              source="Start and end dates and official mission times, worked out to the day (Wikipedia)", url="https://en.wikipedia.org/wiki/Circumnavigation", items=JOURNEYS),
         dict(id="canvases", name="Painting sizes", shelf="history", title="Cover {T} m² of wall with famous paintings", sfx="m²", dp="auto",
-             source="Height times width of each painting, from museum and Wikipedia records", url="https://en.wikipedia.org/wiki/List_of_largest_paintings", items=CANVASES),
+             source="Height times width of each painting (Wikipedia, Wikidata)", url="https://en.wikipedia.org/wiki/List_of_largest_paintings", items=CANVASES),
         dict(id="ships", name="Famous ships", shelf="history", title="Line up {T} m of famous ships", sfx="m", dp="auto",
-             source="Overall length of each ship (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_longest_ships", items=SHIPS),
+             source="Overall length of each ship (Wikipedia, Wikidata)", url="https://en.wikipedia.org/wiki/List_of_longest_ships", items=SHIPS),
         dict(id="builds", name="Great builds", shelf="history", title="Build {T} km of walls, canals, bridges and tunnels", sfx="km", dp="auto",
              source="Lengths of walls, canals, roads, railways, bridges, dams and tunnels (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_longest_bridges", items=BUILDS),
         dict(id="lives", name="Famous lives", shelf="history", title="Add up {T} years of famous lives", sfx="years", dp=0, exact=True,
-             source="Age at death, worked out from birth and death dates (Wikipedia)", url="https://en.wikipedia.org/wiki/Jeanne_Calment", items=LIVES),
+             source="Age at death, worked out from birth and death dates (Wikidata)", url="https://en.wikipedia.org/wiki/Jeanne_Calment", items=LIVES),
         dict(id="speeds", name="Speed through history", shelf="history", title="Reach {T} km/h at record speeds", sfx="km/h", dp="auto",
              source="Top speeds and records (Wikipedia, Guinness World Records)", url="https://en.wikipedia.org/wiki/Flight_airspeed_record", items=SPEEDS),
         dict(id="cricket", name="Test runs", shelf="sport", title="Score {T} Test cricket runs", sfx="runs", dp=0, exact=True,
-             source="Career Test runs, players who have retired from Test cricket (Wikipedia, ESPNcricinfo)", url="https://en.wikipedia.org/wiki/List_of_Test_cricket_records", items=CRICKET),
+             source="Career Test runs, players who have retired from Test cricket (ESPNcricinfo Statsguru)", url="https://en.wikipedia.org/wiki/List_of_Test_cricket_records", items=CRICKET),
         dict(id="golf", name="Golf majors", shelf="sport", title="Win {T} golf majors", sfx="majors", dp=0, exact=True,
              source="Men's and women's major championships won, current tour players left out (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_men%27s_major_championships_winning_golfers", items=GOLF),
         dict(id="trophies", name="Trophy cabinet", shelf="sport", title="Win {T} European Cups and Super Bowls", sfx="titles", dp=0, exact=True,
              source="European Cups by club through 2026 and Super Bowls by team through Super Bowl LX (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_European_Cup_and_UEFA_Champions_League_finals", items=TROPHIES),
         dict(id="tv", name="TV episodes", shelf="wild", title="Binge {T} episodes", sfx="episodes", dp=0, exact=True,
-             source="Episodes in each finished series (Wikipedia)", url="https://en.wikipedia.org/wiki/Lists_of_television_series", items=TV),
+             source="Episodes in each finished series (Wikipedia, Wikidata)", url="https://en.wikipedia.org/wiki/Lists_of_television_series", items=TV),
         dict(id="songs", name="Song lengths", shelf="wild", title="Play {T} minutes of famous songs", fmt="min",
              source="Running time of each recording, album versions unless noted (Wikipedia)", url="https://en.wikipedia.org/wiki/Bohemian_Rhapsody", items=SONGS),
         dict(id="monopoly", name="Monopoly", shelf="wild", title="Buy {T} of Monopoly property", pre="£", dp=0, exact=True,
