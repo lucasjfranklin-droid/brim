@@ -12,6 +12,11 @@
   const EPOCH = new Date(CONFIG.epoch[0], CONFIG.epoch[1], CONFIG.epoch[2]);
   const HOST = location.hostname || "";
   const LOCAL = !HOST || location.protocol === "file:" || /claude|anthropic|localhost|127\.0\.0\.1/.test(HOST);
+  // Anonymous, cookieless analytics on the website (PostHog loads only there). Never sends card choices
+  // as personal data, never identifies anyone, and does nothing in builds without PostHog.
+  function track(event, props) {
+    try { if (window.posthog && typeof window.posthog.capture === "function") window.posthog.capture(event, props || {}); } catch (e) { /* analytics must never break the game */ }
+  }
   const SHARE_URL = CONFIG.shareUrl || (LOCAL ? "" : (location.host + location.pathname).replace(/index\.html$/, "").replace(/\/$/, ""));
   const IN_FRAME = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   const COARSE = matchMedia("(pointer: coarse)").matches;
@@ -566,6 +571,10 @@
     const d = deckOf(g), it = d.items[g.cards[j]];
     const before = total(g, st), after = before + it[1], L0 = before / g.target, L1 = after / g.target;
     const spill = after > g.target * (1 + 1e-12);
+    if (!PR && S.gl.every((x) => !x.p.length)) {
+      const days = Object.keys(HIST).filter((k) => +k !== DAY);
+      track("day_started", { day: DAY, first_day: !days.length, played_yesterday: !!HIST[DAY - 1] });
+    }
     st.p.push(j);
     if (!PR) save();
     if (spill) busy = true;
@@ -616,7 +625,22 @@
           { duration: 360, delay: 260 + k++ * 55, easing: "cubic-bezier(.2,1.35,.45,1)", fill: "backwards" });
       }
     }
-    if (!PR && S.gl.every((x) => x.sv)) record();
+    if (animate) {
+      const f = st.sp ? 0 : total(g, st) / g.target;
+      track("glass_served", { mode: PR ? "practice" : "daily", day: PR ? null : DAY, glass: PR ? null : S.cur + 1, deck: g.deck,
+        fill: Math.round(f * 1000) / 1000, best_possible: Math.round(g.bestSum / g.target * 1000) / 1000, spilled: !!st.sp,
+        brim: f >= 0.995, best_found: bestFound(g, st), cards_poured: st.p.length, pour_by_eye: !!st.eye });
+    }
+    if (!PR && S.gl.every((x) => x.sv)) {
+      const before = Object.keys(HIST).filter((k) => +k !== DAY);
+      record();
+      if (animate) {
+        const { fills, score } = dayScore(), s = stats();
+        track("day_finished", { day: DAY, score: Math.round(score * 10) / 10, brims: fills.filter((x) => x >= 0.995).length,
+          spills: S.gl.filter((x) => x.sp).length, best_mixes: [0, 1, 2].filter((i) => bestFound(PLAN[i], S.gl[i])).length,
+          first_day: !before.length, played_yesterday: !!HIST[DAY - 1], streak: s.streak, days_played: s.played });
+      }
+    }
     say(`${v.text.replace("!", ".")} ${st.sp ? "This glass scores zero." : pctTxt(total(g, st) / g.target) + " full."} ${bestFound(g, st) ? "You found the best possible mix." : "The best possible mix reached " + pctTxt(g.bestSum / g.target) + "."}`);
   }
   function slide(dir, done) {
@@ -649,6 +673,7 @@
       try { glass = E.makeGlass(DECKS[Math.floor(Math.random() * DECKS.length)], (Math.random() * 2147483000 + 1) >>> 0); } catch (e) { glass = null; }
     }
     if (!glass) return;
+    track("practice_started", { deck: glass.deck });
     PR = { glass, st: { p: [], sv: false, sp: false, eye: !!SET.eye } };
     showGame(); setupGlass(true);
     window.scrollTo(0, 0);
@@ -676,10 +701,19 @@
       <g class="mg">${glasses}</g>
       <text class="c-tier" x="160" y="252" text-anchor="middle">${esc(tier(score))}</text></svg>`;
   }
+  // The shared result: one bar per glass showing how full it got, with no card names or numbers
+  // that would spoil the day. Yellow fills, white is empty space, red is a spill;
+  // ✨ marks a glass filled to the brim and 🎯 one where the best possible mix was found.
+  function glassBar(i, f) {
+    if (S.gl[i].sp) return "🟥".repeat(10) + " spilled";
+    const full = f >= 0.995 ? 10 : Math.min(9, Math.floor(f * 10 + 1e-9));
+    const marks = (f >= 0.995 ? " ✨" : "") + (bestFound(PLAN[i], S.gl[i]) ? " 🎯" : "");
+    return "🟨".repeat(full) + "⬜".repeat(10 - full) + " " + pctTxt(f) + marks;
+  }
   function shareText() {
-    const { fills, score } = dayScore();
-    const parts = [0, 1, 2].map((i) => (S.gl[i].sp ? "🫗 spilled" : (fills[i] >= 0.995 ? "✨ " : "🥛 ") + pctTxt(fills[i])));
-    return [`Brim No. ${DAY}: ${score.toFixed(1)}%`, parts.join("  "), SHARE_URL].filter(Boolean).join("\n");
+    const { fills, score } = dayScore(), streak = stats().streak;
+    return [`Brim No. ${DAY}: ${score.toFixed(1)}%`, ...[0, 1, 2].map((i) => glassBar(i, fills[i])),
+      streak >= 2 ? `🔥 ${streak}-day streak` : "", SHARE_URL].filter(Boolean).join("\n");
   }
   function tickNext() {
     const now = new Date(), nx = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -823,16 +857,17 @@
   async function onCopy() {
     const t = shareText();
     if (!IN_FRAME && COARSE && navigator.share) {
-      try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+      try { await navigator.share({ text: t }); track("result_shared", { day: DAY, method: "share_sheet" }); return; } catch (e) { if (e && e.name === "AbortError") return; }
     }
     const ok = await copyText(t);
+    if (ok) track("result_shared", { day: DAY, method: "copy" });
     $("#copied").textContent = ok ? "Copied. Paste it into any chat." : "Couldn't copy here. Press and hold your score to copy it instead.";
     Sound.tick();
   }
   async function onImage() {
     if (!SHARE) { $("#copied").textContent = "Pouring your picture…"; setTimeout(() => { $("#copied").textContent = ""; if (SHARE) onImage(); }, 500); return; }
     if (!IN_FRAME && COARSE && SHARE.file && navigator.canShare && navigator.canShare({ files: [SHARE.file] })) {
-      try { await navigator.share({ files: [SHARE.file], text: shareText() }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+      try { await navigator.share({ files: [SHARE.file], text: shareText() }); track("result_shared", { day: DAY, method: "picture_share_sheet" }); return; } catch (e) { if (e && e.name === "AbortError") return; }
     }
     $("#imgwrap").innerHTML = `<img alt="Your Brim number ${DAY} result as a picture" src="${SHARE.url}" width="1080" height="1350">`;
     $("#copiedImg").textContent = "";
@@ -845,6 +880,7 @@
         await navigator.clipboard.write([new ClipboardItem({ "image/png": SHARE.blob })]); ok = true;
       }
     } catch (e) { ok = false; }
+    if (ok) track("result_shared", { day: DAY, method: "picture_copy" });
     $("#copiedImg").textContent = ok ? "Copied. Paste it into a chat or story." : "Copying pictures isn't allowed here. Press and hold the picture to save it.";
   }
 

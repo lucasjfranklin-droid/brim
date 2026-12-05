@@ -4,7 +4,9 @@
   "host": "GitHub Pages",
   "contactEmail": "",
   "analytics": false,
-  "privacyDate": "5 December 2026",
+  "posthogKey": "phc_tStiiNJ9ZVk7VmzPmXm9L9AzmFGePEbxhaT3sNruVJEv",
+  "posthogHost": "https://us.i.posthog.com",
+  "privacyDate": "6 December 2026",
   "plusUrl": "",
   "plusText": "",
   "shareUrl": ""

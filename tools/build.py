@@ -55,8 +55,25 @@ def site_head(cfg, url):
         '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">',
         '<meta name="twitter:card" content="summary_large_image">',
         f"<script>window.BRIM_CONFIG={json.dumps(conf)};</script>",
+        posthog_snippet(cfg),
     ]
     return "\n".join(l for l in lines if l)
+
+
+# PostHog's loader, from posthog.com/docs/web-analytics/installation/html-snippet
+POSTHOG_LOADER = r'''!function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);'''
+
+
+def posthog_snippet(cfg):
+    """Cookieless PostHog: nothing stored on the player's device, so no cookie banner is needed.
+    Needs cookieless tracking switched on in the PostHog project (Settings > Project > Web analytics)."""
+    key, host = cfg.get("posthogKey", "").strip(), cfg.get("posthogHost", "").strip()
+    if not key or not host:
+        print("Warning: posthogKey variable required by PostHog is missing or un-configured, this causes events to be "
+              "silently missed. This error stops appearing once posthogKey is configured")
+        return ""
+    opts = {"api_host": host, "defaults": "2026-08-30", "cookieless_mode": "always", "person_profiles": "never"}
+    return f"<script>{POSTHOG_LOADER}\nposthog.init({json.dumps(key)}, {json.dumps(opts)});</script>"
 
 
 PAGE = '''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -75,6 +92,9 @@ def privacy(cfg):
     who = f'<p>Questions about this page or your data: <a href="mailto:{contact}">{contact}</a>.</p>' if contact else ""
     analytics = ("<li>Visits are counted with Cloudflare Web Analytics, which uses no cookies and doesn't track you across sites.</li>"
                  if cfg.get("analytics") else "")
+    posthog = ("<li>Anonymous play statistics (pages viewed, glasses served, scores, results shared) go to PostHog. "
+               "It runs in cookieless mode, so nothing is stored on your device, and it never identifies you or follows you to other sites.</li>"
+               if cfg.get("posthogKey") else "")
     host = cfg.get("host", "").strip()
     hosted = (f"The site is hosted on {host}, which processes requests to serve the page and keeps standard server logs."
               if host else "The company that hosts the site processes requests to serve the page and keeps standard server logs.")
@@ -85,9 +105,10 @@ def privacy(cfg):
 <h2>What other services see</h2>
 <ul><li>The fonts load from Google Fonts, so Google receives your IP address and browser details when the page loads.</li>
 <li>{hosted}</li>
+{posthog}
 {analytics}</ul>
 <h2>What Brim doesn't do</h2>
-<p>No cookies, no advertising trackers, no selling or sharing of personal data. If that ever changes, for example if ads are added, this page will say so first.</p>
+<p>No cookies, no advertising trackers, no selling of personal data. If that ever changes, for example if ads are added, this page will say so first.</p>
 {who}<p>Last updated {cfg.get("privacyDate", "5 December 2026")}.</p>'''
     return PAGE.format(title="Privacy · Brim", robots="index,follow", body=body, home="./")
 

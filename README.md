@@ -67,6 +67,7 @@ Gives a cleaner free address (`brim.pages.dev`) and built-in visit counting, but
 | `host` | Who hosts the site, named on the privacy page (`GitHub Pages`, `Cloudflare`, `Netlify`). |
 | `launchDate` | The day that counts as Brim No. 1. **Set this to your launch day** so the first public game is No. 1. Changing it later changes every day's glasses, so set it once. |
 | `contactEmail` | Shown on the privacy page. Add one before launch. |
+| `posthogKey`, `posthogHost` | PostHog project token and host for anonymous, cookieless play statistics (glasses served, days finished, results shared, next-day returns). Leave `posthogKey` empty to turn analytics off. Cookieless tracking must stay switched on in the PostHog project (**Settings → Project → Web analytics**), or PostHog throws the events away. |
 | `analytics` | Set to `true` once Cloudflare Web Analytics is on, so the privacy page mentions it. |
 | `plusUrl`, `plusText` | When you start selling Brim+ (see below), the "Still thirsty?" box links here. Leave empty until then. |
 | `shareUrl` | Only if the share text should show a different address from the page's own. |
