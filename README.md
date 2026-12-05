@@ -1,0 +1,154 @@
+# Brim
+
+A daily game of real numbers. Each day has three glasses. Each glass has a target ("Fill it to 125 million people") and twelve cards that hide real values (countries, films, buildings, mountains, planets, Olympic teams). Pour cards in one at a time and stop when you dare. Go over the rim and the glass spills, which scores zero. When you serve, every card turns over and you see the best mix you could have poured.
+
+It's a single static page: no server, no database and no accounts. Results live in the player's browser.
+
+## What's in here
+
+```
+src/index.html        the page: layout, styles, dialogs (placeholders get filled at build time)
+src/engine.js         daily glass generator, best-mix solver, number formatting
+src/app.js            the game: liquid animation, cards, scoring, the end-of-day tab, sharing, sound
+data/decks.json       the 39 decks of real numbers (built by tools/build_decks.py)
+data/airports.json    airport coordinates for the flight-distance deck
+tools/build_decks.py  rebuilds decks.json from the raw data
+tools/decks_more.py   sport, history and wildcard decks, with sources
+tools/decks_extra.py  more decks: journeys, ships, famous lives, speed records, cricket, golf, TV, songs, Monopoly...
+tools/build.py        inlines everything into dist/site/index.html (and dist/artifact/)
+tools/make_assets.py  icons, social image, manifest, privacy page, 404, headers
+tools/test_engine.js  plays ten years of days and checks every glass is fair and nothing repeats
+tools/shoot.py        plays a whole day in a headless browser and screenshots it
+config.json           your settings (below)
+dist/site/            the finished website (GitHub Actions rebuilds it on every push)
+.github/workflows/    the GitHub Pages deploy: rebuild decks, run the engine test, build, publish
+```
+
+## Run it locally
+
+```bash
+python3 tools/build.py                      # needs nothing but Python 3
+python3 -m http.server -d dist/site 8000    # then open http://localhost:8000
+```
+
+`tools/build.py` makes everything in `dist/site` except the images. `tools/make_assets.py` and `tools/shoot.py` need Playwright (`pip install playwright && playwright install chromium`) and the Figtree and Shrikhand font files from Google Fonts in a `fonts/` folder (`Figtree[wght].ttf`, `Shrikhand-Regular.ttf`). You only need them when the icons or social image change: `dist/site` already has them. The live site loads its fonts from Google Fonts, so deploying needs neither.
+
+## Put it online
+
+### GitHub Pages (free, and every push goes live)
+
+1. Have a GitHub account and connect it to Claude (claude.ai: **Settings**, **Connectors**, **GitHub**), so Claude can push for you.
+2. Create an empty **public** repository called `brim` at github.com/new. Leave "Add a README" unticked. (Pages on a private repository needs a paid plan. The whole game, decks included, ships inside the page anyway, so a public repository gives nothing extra away.)
+3. Push this folder to it. Claude can do it once GitHub is connected, or do it yourself:
+   ```bash
+   git init -b main && git add . && git commit -m "Brim"
+   git remote add origin https://github.com/YOUR-NAME/brim.git
+   git push -u origin main
+   ```
+4. In the repository: **Settings**, **Pages**, **Build and deployment**, **Source: GitHub Actions**.
+5. Open the **Actions** tab and wait for **Deploy** to go green (about a minute). The site is live at `https://YOUR-NAME.github.io/brim/`.
+6. Put that address in `config.json` as `siteUrl` and push again, so link previews in WhatsApp, iMessage and Discord show the picture.
+
+After that, every push to `main` rebuilds the decks, runs the ten-year engine test and publishes. If the test finds a problem, the deploy stops and the live site stays as it was.
+
+### Your own domain (later)
+
+Buy a domain (about USD 10–15 a year, for example playbrim.com), enter it under **Settings**, **Pages**, **Custom domain**, and add the DNS records GitHub shows you. HTTPS is free. Then set `siteUrl` to the new address and push.
+
+### Cloudflare Pages (alternative)
+
+Gives a cleaner free address (`brim.pages.dev`) and built-in visit counting, but Cloudflare's terms require the account holder to be 18 or over. Either connect the same repository (**Workers & Pages**, **Create application**, **Pages**, **Connect to Git**, build command `python3 tools/build.py`, output directory `dist/site`) so every push deploys, or drag the `dist/site` folder in by hand (**Create application**, **Get started**, **Drag and drop your files**). Set `host` in `config.json` to `Cloudflare` so the privacy page names the right company.
+
+## Settings (`config.json`)
+
+| Setting | What it does |
+| --- | --- |
+| `siteUrl` | Your live address, e.g. `https://playbrim.com`. Used for link previews and the sitemap. |
+| `host` | Who hosts the site, named on the privacy page (`GitHub Pages`, `Cloudflare`, `Netlify`). |
+| `launchDate` | The day that counts as Brim No. 1. **Set this to your launch day** so the first public game is No. 1. Changing it later changes every day's glasses, so set it once. |
+| `contactEmail` | Shown on the privacy page. Add one before launch. |
+| `analytics` | Set to `true` once Cloudflare Web Analytics is on, so the privacy page mentions it. |
+| `plusUrl`, `plusText` | When you start selling Brim+ (see below), the "Still thirsty?" box links here. Leave empty until then. |
+| `shareUrl` | Only if the share text should show a different address from the page's own. |
+
+On Cloudflare Pages, turn on visit counting under **Metrics**, **Web Analytics**, **Enable**; it's added on your next deployment. It uses no cookies and shows daily visitors and where they came from. GitHub Pages has no built-in visit counting.
+
+## How a day is made
+
+Every player gets the same three glasses for the same Brim number, generated in the browser from the date (like Wordle, each player's day starts at their own midnight).
+
+- **One glass from each shelf, every day:** a sport, a piece of history and a wildcard. The order of the three changes daily.
+- **Decks come back at a steady pace.** Each shelf keeps its decks in fixed groups of three and shuffles the order inside each group every cycle. So a sport or history deck comes back every 9 to 13 days and a wildcard deck every 15 to 19, never two days running and never after a long drought.
+- **Cards rest between turns.** When a deck comes back, it deals from the cards that have waited longest since they were last used, and only lets in more recently used cards if those can't make a fair glass. A deck never deals a card it used on its previous turn.
+- **No puzzle ever repeats.** A deck never deals the same twelve cards twice, and a new glass can share at most 8 of its 12 cards with any of that deck's last 40 glasses (more than a year of turns).
+- Decks that span huge ranges (Concorde's 3-hour crossing next to Voyager 2's 12 years) mostly deal a run of neighbouring cards, so every card in the hand matters, sometimes with one much bigger card as a trap. Other decks sample across their whole range: a couple of giants, some middling cards, several small ones for fine-tuning.
+- The solver checks all 4,096 combinations of the twelve cards and only accepts a round-number target when:
+  - the best mix reaches at least 97.5% of it;
+  - the best mix uses 3 to 6 cards (if several mixes tie, the one with the fewest cards counts);
+  - at most one card is bigger than the whole glass (the trap);
+  - no single card fills 93% or more on its own;
+  - there aren't so many near-perfect mixes that it's easy.
+- Decks of whole numbers (goals, titles, Oscars, medals, ages) can be filled exactly to 100%. The others always stop just short, so "to the brim" means 99.5% or more.
+- A page works out its day by replaying each of today's decks from launch day. That takes about 0.1 seconds for a day four years out and 0.2 seconds for ten.
+
+`node tools/test_engine.js` checks all of this. Over ten years of days (10,950 glasses) it currently finds no glass below the fairness bar, no hand dealt twice, no glass sharing more than 8 cards with its deck's recent glasses, and no card back sooner than 20 days (most cards wait one to nine months). Every one of the 2,146 cards gets played.
+
+**What still recurs.** Facts do come back: the smallest decks (about 30 cards) bring a card back roughly once a month, and the biggest (populations, box office) about once a year. Always in a new mix with a new target, but a regular player will meet Mozart again. More cards per deck stretches that out.
+
+Scoring: a glass scores its fill percentage, a spill scores 0, and the day is the average of the three.
+
+## The decks
+
+39 decks, built by `tools/build_decks.py` (newer ones live in `tools/decks_more.py` and `tools/decks_extra.py`). Each glass credits its source under the cards.
+
+**Sport (11):** World Cup goals, Premier League goals, Grand Slam singles titles, NFL touchdown passes, Formula 1 race wins, NBA career points, Olympic medals per athlete, Olympic golds by country, Test cricket runs, golf majors (men and women), and a trophy cabinet of European Cups and Super Bowls.
+
+**History (11):** days in the White House, reigns of English and British monarchs, Broadway runs, auction-record paintings, days in space, great journeys (Magellan to New Horizons, in days), painting sizes, famous ships, great builds (walls, canals, railways, bridges, tunnels), famous lives (age at death) and speed records through history.
+
+**Wildcard (17):** Nobel Prize winners by institution (Rockefeller, Kyoto, Meijo, IBM's Zurich lab; not just Harvard and Oxford), sugar in chocolate sharing bags, a litre of each metal, straight-line flight distances, island areas, lake depths, Oscars won, mountains, tall buildings, planets and moons, country populations, box office, TV episodes, song lengths, Monopoly property prices, game pieces and nature's numbers.
+
+**How the numbers stay true.** Only figures that can't quietly change go in: retired players and drivers, finished TV series, closed Broadway shows, past auctions, completed tournaments and voyages, and tables that add up exactly (the Super Bowl and Champions League totals match the number of finals played). Active players were left out on purpose, so there's no Messi, Djokovic, Joe Root or Scottie Scheffler until their careers end or you add a dated snapshot. Figures people argue about (country areas, river lengths, volcano heights, war start dates) are out too. Journey lengths and ages are worked out from start and end dates in Python rather than typed in, except for ancient figures (Augustus, Caesar, Cleopatra, Alexander), Shakespeare and Joan of Arc, whose ages are the ones usually given.
+
+**Notes on specific decks.** The sugar deck uses Action on Sugar's survey of UK sharing bags (December 2017 to January 2018), because no single source gives per-bar figures for enough bars. The bag size is in each card's name, which turns it into a good estimation puzzle. Flight distances are worked out from airport coordinates in OurAirports' open data, so they're as-the-crow-flies, not flight paths. Song lengths are album versions unless the card says otherwise.
+
+**Keep it fresh:** box office changes while films are in cinemas, so refresh that deck monthly. Population updates once a year when the World Bank publishes. After any data change, run `python3 tools/build_decks.py`, then `node tools/test_engine.js`, then `python3 tools/build.py`. Any change to the decks reshuffles the days from launch day onwards, including today's glasses, so deploy just after midnight, Malaysia time, when the fewest people are mid-game. Players can't see past days, so nothing visible breaks.
+
+**Adding a deck:** copy one of the entries in `tools/decks_extra.py`. Give it an id, a short name, a shelf (`sport`, `history` or `wild`), a title with `{T}` where the target goes, a unit, and at least 28 items (40 or more is better: the more cards, the longer each one rests) as `name | value | short fact`, all measured the same way and from one source. Keep names under about 36 characters and put dates and details in the fact. Set `exact=True` if the values are small whole numbers. Then run the engine test.
+
+## Making money
+
+Be honest with yourself about the order: money follows people who come back every day. Until a few thousand people play daily, every hour should go into the game and getting it seen. Payment and ad accounts (Stripe, Lemon Squeezy, Google AdSense) need an adult account holder, so if you're under 18, a parent or guardian has to own them.
+
+1. **Free daily game, no ads (first month).** Watch one number: how many people come back the next day. If it's low, fix the game before anything else.
+2. **Brim+ for supporters.** Unlimited practice glasses, the archive of past days, and extra decks (football transfer fees, music streams, a Malaysia deck). Sell it through a payment link (Lemon Squeezy or Stripe Payment Links need no server) and set `plusUrl`. Keep the daily game free forever: it's the habit that brings people back.
+3. **One ad slot, on the results screen only.** Never while someone is pouring. Only worth switching on once traffic is steady.
+4. **Sponsored glasses.** A themed day ("Fill it to $1 billion with this studio's films") for a film launch, sports event or brand, clearly labelled as sponsored. One good sponsor can be worth more than months of ads.
+5. **Game portals.** Poki and CrazyGames host web games for huge audiences and share ad revenue. An endless practice mode of Brim fits them. Read their developer requirements before building it.
+6. **License it.** Publishers buy and license daily games. Once you have numbers to show, a local news site could run a branded version.
+
+## Getting it seen (TikTok first)
+
+The most clippable moment is the spill: the glug rising in pitch, then the overflow and the "Spilled!" stamp. The second is the near miss at 99.6%.
+
+- **"Can you fill it?" posts.** Show the target and the twelve cards, pause, ask for guesses in the comments, then pour. Comments are what push a video.
+- **Screen recordings with sound on.** The rising glug is the hook. Keep them under 20 seconds.
+- **Friends vs one glass.** Film your group arguing over which country to pour next.
+- **Surprising cards.** "Saturn's rings are wider than the planet", "Merdeka 118 is the second-tallest building in the world". Facts get shared.
+- **Same time every day.** Post today's hardest glass at a fixed time with the link in your bio.
+- The **Share picture** button makes a 1080×1350 image that fits TikTok photo posts and Instagram.
+
+Post once or twice a day for the first three weeks, keep the formats that get people commenting, and drop the rest.
+
+## Before launch
+
+- [ ] Check the numbers in the newer decks (see "How the numbers stay true")
+- [ ] Set `launchDate` to the day you start posting, so the first public game is No. 1
+- [ ] Check the name: other companies use "Brim", so search trademarks and app stores in your market before buying a domain
+- [ ] Put it online, then play a full day on your own phone
+- [ ] Set `siteUrl` and `contactEmail`, push again
+- [ ] Paste the link into WhatsApp to check the preview image shows
+- [ ] Post the first video
+
+## Next: social mode
+
+Planned after the solo game proves people come back: friends' scores side by side on the tab, head-to-head on the same glass, and a weekly league. That needs a small backend (Cloudflare Workers with D1 is enough and still free at small scale).

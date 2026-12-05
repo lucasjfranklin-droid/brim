@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brim</title>
+<meta name="description" content="A daily game of real numbers. Pour hidden facts into a glass and get as close to the brim as you dare without spilling.">
+<meta name="theme-color" content="#FFD43B" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C0F3A" media="(prefers-color-scheme: dark)">
+<!--HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&family=Shrikhand&display=swap" rel="stylesheet">
+<style>
+/* VOICE   a daily bar game: quick, playful, a little cheeky, never cluttered
+   IDEA    a soda counter: a measuring glass on the bar, facts lined up on the counter, your score on a beer mat
+   PICTURE the glass itself, drawn large, with liquid that pours, sloshes, fizzes and spills over the rim
+   COLOUR  lemon wall, grape counter, grape soda by day; at night the room turns grape and the drink turns to lemonade; cherry for spills
+   TYPE    Shrikhand for soda-sign moments (logo, stamps, mats), Figtree for everything you read and every number
+   LAYOUT  two bands like a real bar: the wall with the glass above, the counter with the cards below; wide screens put the title left, glass centre, readout right */
+:root{
+  color-scheme:light dark;
+  --bg:#FFD43B;--ink:#21104A;--ink2:#5A4A8F;--line:rgba(33,16,74,.16);
+  --counter:#21104A;--counter-top:#3B2580;--c-ink:#FFF7D6;--c-ink2:#BBB0E6;--c-line:rgba(255,247,214,.17);
+  --card:#FFFBEA;--card-ink:#21104A;--pour:#5B2EF0;--pour-ink:#FFFFFF;
+  --liq-top:#A891FF;--liq:#5B2EF0;--liq-deep:#3410B8;--foam:#F1ECFF;
+  --glass:rgba(255,255,255,.2);--glass-base:rgba(255,255,255,.5);--edge:#21104A;--tick:rgba(33,16,74,.55);--hi:rgba(255,255,255,.8);
+  --spill:#EE3524;--spill-t:#FF8A7D;--good:#0B6B44;--good-bg:#CFF5E1;--dot:#25C97F;
+  --shadow:rgba(33,16,74,.24);
+  --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--sign:"Shrikhand","Figtree",Georgia,serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#1C0F3A;--ink:#FFF3C4;--ink2:#C3B6EC;--line:rgba(255,243,196,.15);
+  --counter:#0F0623;--counter-top:#2D1A5C;--c-ink:#FFF3C4;--c-ink2:#A99DD6;--c-line:rgba(255,243,196,.15);
+  --card:#2E1C64;--card-ink:#FFF3C4;--pour:#FFD43B;--pour-ink:#21104A;
+  --liq-top:#FFF0A3;--liq:#FFD43B;--liq-deep:#DDA500;--foam:#FFFBE3;
+  --glass:rgba(255,255,255,.06);--glass-base:rgba(255,255,255,.13);--edge:#FFF3C4;--tick:rgba(255,243,196,.62);--hi:rgba(255,255,255,.4);
+  --spill:#FF5545;--spill-t:#FF8A7D;--good:#0F3B27;--good-bg:#4BE3A3;--dot:#4BE3A3;
+  --shadow:rgba(0,0,0,.45);
+}}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#1C0F3A;--ink:#FFF3C4;--ink2:#C3B6EC;--line:rgba(255,243,196,.15);
+  --counter:#0F0623;--counter-top:#2D1A5C;--c-ink:#FFF3C4;--c-ink2:#A99DD6;--c-line:rgba(255,243,196,.15);
+  --card:#2E1C64;--card-ink:#FFF3C4;--pour:#FFD43B;--pour-ink:#21104A;
+  --liq-top:#FFF0A3;--liq:#FFD43B;--liq-deep:#DDA500;--foam:#FFFBE3;
+  --glass:rgba(255,255,255,.06);--glass-base:rgba(255,255,255,.13);--edge:#FFF3C4;--tick:rgba(255,243,196,.62);--hi:rgba(255,255,255,.4);
+  --spill:#FF5545;--spill-t:#FF8A7D;--good:#0F3B27;--good-bg:#4BE3A3;--dot:#4BE3A3;
+  --shadow:rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);overflow-x:clip;-webkit-tap-highlight-color:transparent;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-select:none}
+a{color:inherit}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* header */
+.top{width:100%;max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 2px max(16px,env(safe-area-inset-left))}
+.logo{display:flex;align-items:baseline;gap:9px;color:inherit;text-decoration:none;border-radius:10px;padding-right:4px}
+.logo b{font:400 31px/1.2 var(--sign);font-weight:400;letter-spacing:-.01em}
+.logo span{font-weight:700;font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.icons{margin-left:auto;display:flex;gap:2px}
+.ib{width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--ink);transition:background-color .15s}
+.ib:hover{background:var(--line)}
+.ib svg{width:23px;height:23px}
+
+/* the wall: title, glass, readout */
+main{flex:1 0 auto;display:flex;flex-direction:column}
+.wall{position:relative;z-index:2;flex:1 0 auto;width:100%;max-width:1240px;margin:0 auto;display:flex;flex-direction:column;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.prog{display:flex;align-items:center;gap:5px;min-height:28px;font-size:14px;font-weight:700;color:var(--ink2)}
+.prog span{margin-left:6px}
+.mg{flex:none;width:17px;height:22px;overflow:visible}
+.mg-e{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.mg-f{fill:var(--pour)}
+.mg.sp .mg-f{fill:var(--spill)}
+.mg.todo{opacity:.42}
+.prog .mg.cur{color:var(--ink)}
+.prog .mg.cur .mg-e{stroke-width:2.5}
+.ttl{margin:2px 0 0;font:800 clamp(26px,7.1vw,52px)/1.06 var(--font);letter-spacing:-.028em;text-wrap:balance;max-width:15ch}
+.sub{display:none;margin:14px 0 0;font-size:17px;line-height:1.45;color:var(--ink2);max-width:30ch}
+.stage{flex:1 0 auto;display:flex;align-items:flex-end;gap:clamp(14px,4.2vw,40px);margin-top:10px}
+.gbox{position:relative;flex:none;height:clamp(160px,calc(100vh - 490px),340px);height:min(clamp(160px,calc(100svh - 490px),340px),calc((100vw - 32px)*.48*1.3417));aspect-ratio:240/322;margin-bottom:-11px;transform-origin:50% 100%}
+.gbox canvas{position:absolute;left:0;top:0;pointer-events:none}
+.gbox svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.g-body{fill:var(--glass)}
+.g-base{fill:var(--glass-base)}
+.g-thin{fill:none;stroke:var(--edge);stroke-width:1.6;opacity:.26;stroke-linejoin:round}
+.g-hi{fill:none;stroke:var(--hi);stroke-width:6;stroke-linecap:round}
+.g-hi.s{stroke-width:4}
+.g-edge{fill:none;stroke:var(--edge);stroke-width:3.4;stroke-linejoin:round;stroke-linecap:round}
+.g-tick{stroke:var(--tick);stroke-width:2.4;stroke-linecap:round}
+.g-lab{fill:var(--tick);font:800 15px var(--font)}
+.gbox.shake{animation:shake .55s cubic-bezier(.3,.5,.4,1)}
+@keyframes shake{18%{transform:rotate(-3.2deg)}38%{transform:rotate(2.6deg)}58%{transform:rotate(-1.6deg)}78%{transform:rotate(.8deg)}}
+.gbox.hop{animation:hop .5s cubic-bezier(.3,1.4,.5,1)}
+@keyframes hop{35%{transform:translateY(-10px) rotate(-1.5deg)}70%{transform:translateY(1px)}}
+.stamp{position:absolute;left:50%;top:38%;z-index:3;transform:translate(-50%,-50%) rotate(-8deg);font:400 var(--st,24px)/1 var(--sign);padding:.34em .6em .48em;border-radius:.45em;white-space:nowrap;pointer-events:none;box-shadow:0 5px 0 var(--shadow);visibility:hidden}
+.stamp.on{visibility:visible;animation:stamp .55s cubic-bezier(.2,1.6,.4,1) both}
+.stamp.still{animation:none}
+@keyframes stamp{0%{opacity:0;transform:translate(-50%,-50%) rotate(-8deg) scale(1.9)}100%{opacity:1}}
+.stamp.brim{background:var(--good-bg);color:var(--good)}
+.stamp.ok{background:var(--card);color:var(--card-ink)}
+.stamp.sp{background:var(--spill);color:#fff}
+.read{flex:1 1 0;min-width:0;padding-bottom:24px}
+.tot{font:800 clamp(34px,9.6vw,78px)/.95 var(--font);letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tot.sp{color:var(--spill)}
+.of{margin-top:7px;font-size:16px;color:var(--ink2);white-space:nowrap}
+.of b{color:var(--ink);font-weight:800}
+.pct{margin-top:12px;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}
+.pct.sp{color:var(--spill)}
+.last{margin:4px 0 14px;font-size:14px;line-height:1.38;color:var(--ink2);min-height:39px;max-width:30ch}
+.last b{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:0 24px;border:0;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:800;font-size:17px;box-shadow:0 4px 0 var(--shadow);transition:transform .12s,box-shadow .12s,opacity .2s}
+.btn:not(:disabled):active{transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
+.btn:disabled{opacity:.32;cursor:default;box-shadow:none}
+.btn svg{width:21px;height:21px;flex:none}
+.read .btn{width:100%;max-width:280px}
+.lnk{display:inline-block;margin-top:8px;border:0;background:none;padding:6px 2px;font-weight:700;font-size:15px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+
+/* the counter: cards */
+.counter{position:relative;z-index:1;background:var(--counter);color:var(--c-ink);border-top:14px solid var(--counter-top);padding:16px max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.cin{max-width:1240px;margin:0 auto}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.card{position:relative;height:66px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:2px;padding:8px 9px 8px 10px;border:0;border-radius:12px;background:var(--card);color:var(--card-ink);text-align:left;box-shadow:0 3px 0 rgba(0,0,0,.32);transition:transform .16s cubic-bezier(.3,1.5,.6,1),box-shadow .16s,background-color .25s,color .25s}
+.card .nm{font-weight:700;font-size:14.5px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
+.card.l .nm{font-size:13px}
+.card.xl .nm{font-size:12px}
+.card.xxl .nm{font-size:11px}
+.card .vl{font-weight:800;font-size:15.5px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card .vl:empty{display:none}
+.card.v2 .vl{font-size:13px}
+.card.v3 .vl{font-size:12px}
+.card:not(:disabled):hover{transform:translateY(-3px);box-shadow:0 6px 0 rgba(0,0,0,.32)}
+.card:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.32)}
+.card:disabled{cursor:default}
+.card.in{background:var(--pour);color:var(--pour-ink);box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+.card.in .nm,.card.rev .nm,.card.trap .nm{-webkit-line-clamp:2;font-size:12.5px;font-weight:600}
+.card.rev{background:transparent;color:var(--c-ink);box-shadow:inset 0 0 0 1.5px var(--c-line)}
+.card.trap{background:var(--spill);color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+.card.best::after{content:"";position:absolute;top:7px;right:7px;width:11px;height:11px;border-radius:50%;background:var(--dot);box-shadow:0 0 0 2.5px var(--counter)}
+.card.deal{animation:deal .5s cubic-bezier(.2,1.2,.35,1) backwards}
+@keyframes deal{from{opacity:0;transform:translateY(16px) rotate(-2deg)}}
+.lf{display:none}
+.legend{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:var(--c-ink2);visibility:hidden}
+#game.served .legend{visibility:visible}
+.legend i{width:11px;height:11px;border-radius:50%;background:var(--dot);flex:none}
+.foot{margin:0;font-size:13px;color:var(--c-ink2)}
+.foot a{text-underline-offset:2px}
+
+@media (min-width:600px){
+  .gbox{height:clamp(220px,calc(100vh - 420px),400px);height:min(clamp(220px,calc(100svh - 420px),400px),calc((100vw - 32px)*.45*1.3417))}
+  .shelf{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .card{height:72px;padding:10px 11px 9px 12px}
+  .card .nm{font-size:15px}
+  .lf{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 24px;margin-top:14px}
+}
+@media (max-width:959px) and (min-height:760px){
+  .sub{display:block;font-size:15.5px;margin-top:10px}
+  .head{padding-top:clamp(0px,calc((100vh - 760px) * .4),40px)}
+}
+@media (min-width:960px){
+  .top{padding-top:16px;padding-left:28px;padding-right:20px}
+  .logo b{font-size:36px}
+  .wall{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;column-gap:64px;padding:0 28px}
+  .head{align-self:center;padding-bottom:56px}
+  .sub{display:block}
+  .stage{display:contents}
+  .gbox{grid-column:2;height:clamp(300px,calc(100vh - 340px),500px)}
+  .read{grid-column:3;padding-bottom:40px}
+  .counter{padding:22px 28px 26px}
+  .shelf{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+  .card{height:80px;padding:11px 13px 10px 14px;border-radius:14px}
+  .card .nm{font-size:16px}
+  .card.l .nm{font-size:14.5px}
+  .card.xl .nm{font-size:13px}
+  .card.xxl .nm{font-size:12px}
+  .card.in .nm,.card.rev .nm,.card.trap .nm{font-size:13.5px}
+  .card .vl,.card.v2 .vl,.card.v3 .vl{font-size:18px}
+  .last{font-size:15px}
+}
+
+/* the tab: end of day */
+.tabwall{position:relative;z-index:2;width:100%;max-width:1240px;margin:0 auto;display:grid;gap:20px;align-items:center;padding:6px max(16px,env(safe-area-inset-right)) 34px max(16px,env(safe-area-inset-left))}
+.coaster{width:min(300px,74vw);aspect-ratio:1;justify-self:center;filter:drop-shadow(0 8px 0 var(--shadow))}
+.coaster svg{display:block;width:100%;height:100%;overflow:visible}
+.coaster.drop{animation:drop .75s cubic-bezier(.25,1.35,.5,1) both}
+@keyframes drop{0%{opacity:0;transform:translateY(-70px) rotate(-30deg) scale(1.15)}55%{opacity:1}}
+.c-mat{fill:var(--card)}
+.c-ring{fill:none;stroke:var(--card-ink);stroke-width:1.5;stroke-dasharray:1 6;stroke-linecap:round;opacity:.5}
+.c-arc{fill:var(--card-ink);font:800 12.5px var(--font);opacity:.75}
+.c-logo{fill:var(--card-ink);font:400 30px var(--sign)}
+.c-score{fill:var(--card-ink);font:800 58px var(--font);letter-spacing:-2px}
+.c-tier{fill:var(--card-ink);font:700 15px var(--font)}
+.coaster .mg-e{stroke:var(--card-ink)}
+.coaster .c-sp{fill:var(--spill)}
+.tabhead h1{margin:0;font:800 clamp(32px,8vw,58px)/1.02 var(--font);letter-spacing:-.03em;text-wrap:balance}
+.tabhead p{margin:12px 0 0;font-size:17px;color:var(--ink2);max-width:36ch}
+.share{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.share .btn{padding:0 18px;font-size:16px;gap:8px}
+@media (min-width:600px){.share .btn{padding:0 24px;font-size:17px}}
+.btn.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2.5px var(--ink)}
+.copied{min-height:22px;margin-top:10px;font-weight:700;font-size:14px}
+.next{margin:4px 0 0;font-size:15px;color:var(--ink2)}
+.next b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tabbody{display:grid;gap:16px}
+.rows{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:2px 14px;padding:14px 16px 14px 14px;border-radius:18px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1.5px var(--c-line)}
+.row .mg{width:34px;height:44px;grid-row:span 2;color:var(--c-ink)}
+.counter .mg-f{fill:var(--liq-top)}
+.counter .mg.sp .mg-f{fill:var(--spill)}
+.row h3{margin:2px 0 0;font-size:16.5px;line-height:1.25}
+.row .sc{font:800 22px/1.1 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.row .sc.sp{color:var(--spill-t)}
+.row .vd{font-size:14px;color:var(--c-ink2)}
+.row ul{grid-column:1/4;margin:10px 0 0;padding:12px 0 0;border-top:1px solid var(--c-line);list-style:none;display:grid;gap:9px}
+.row li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;font-size:15px;line-height:1.3}
+.row li b{font-weight:700}
+.row li em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row li small{grid-column:1/3;font-size:13.5px;color:var(--c-ink2)}
+.row li.x b::after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dot);margin-left:7px;vertical-align:1px}
+.row li.sp em{color:var(--spill-t)}
+.row .bm{grid-column:1/4;margin:10px 0 0;font-size:14px;color:var(--c-ink2)}
+.row .bm b{color:var(--c-ink)}
+.side{display:grid;gap:14px;align-content:start}
+.stat4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stat4 div{padding:12px 4px 10px;border-radius:14px;background:rgba(255,255,255,.06);text-align:center}
+.stat4 b{display:block;font:800 26px/1.05 var(--font);font-variant-numeric:tabular-nums}
+.stat4 span{font-size:12.5px;color:var(--c-ink2)}
+.plus{padding:18px;border-radius:18px;background:var(--bg);color:var(--ink)}
+.plus h3{margin:0 0 4px;font:400 26px/1.15 var(--sign)}
+.plus p{margin:0 0 14px;font-size:15px;color:var(--ink2)}
+.src{margin:2px 0 0;font-size:13px;color:var(--c-ink2)}
+@media (min-width:960px){
+  .tabwall{grid-template-columns:auto minmax(0,1fr);gap:64px;padding:28px 28px 52px}
+  .coaster{width:340px}
+  .tabbody{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:28px;align-items:start}
+}
+
+/* dialogs */
+.dlg{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:rgba(15,6,35,.58);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.panel{position:relative;width:min(440px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:26px;padding:24px 22px 22px;box-shadow:0 10px 0 rgba(0,0,0,.28);animation:rise .32s cubic-bezier(.2,1.25,.4,1)}
+@keyframes rise{from{opacity:0;transform:translateY(22px) scale(.97)}}
+.panel h2{margin:0;padding-right:44px;font:400 30px/1.15 var(--sign)}
+.panel .x{position:absolute;top:12px;right:12px}
+.steps{display:grid;gap:16px;margin:18px 0}
+.step{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;align-items:center}
+.step svg{width:62px;height:70px;overflow:visible}
+.step b{display:block;font-size:17px;line-height:1.25}
+.step p{margin:2px 0 0;font-size:15.5px;line-height:1.4;color:var(--ink2)}
+.hw-e{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.hw-l{fill:var(--pour)}
+.hw-s{fill:var(--spill)}
+.hw-c{fill:var(--card);stroke:var(--ink);stroke-width:2.2}
+.hw-g{fill:var(--dot)}
+.small{margin:0 0 16px;font-size:14px;line-height:1.45;color:var(--ink2)}
+.panel .btn{width:100%}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1.5px solid var(--line)}
+.sw:last-child{border-bottom:0;padding-bottom:4px}
+.sw b{display:block;font-size:17px}
+.sw span{display:block;font-size:14px;line-height:1.4;color:var(--ink2)}
+.tg{position:relative;flex:none;width:58px;height:34px;border:0;border-radius:99px;background:var(--line);transition:background-color .2s}
+.tg::after{content:"";position:absolute;left:4px;top:4px;width:26px;height:26px;border-radius:50%;background:var(--ink);transition:transform .22s cubic-bezier(.3,1.5,.5,1)}
+.tg[aria-checked=true]{background:var(--ink)}
+.tg[aria-checked=true]::after{transform:translateX(24px);background:var(--bg)}
+.st4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0 6px}
+.st4 div{text-align:center}
+.st4 b{display:block;font:800 30px/1.05 var(--font);font-variant-numeric:tabular-nums}
+.st4 span{font-size:13px;color:var(--ink2)}
+h3.sub2{margin:16px 0 8px;font-size:15px;font-weight:800}
+.dist{display:grid;gap:6px}
+.dist div{display:grid;grid-template-columns:84px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.dist i{display:block;height:22px;border-radius:7px;background:var(--line)}
+.dist div.has i{background:var(--ink)}
+.dist div.me i{background:var(--pour)}
+.dist em{font-style:normal;font-weight:800;text-align:right}
+.mats{display:flex;flex-wrap:wrap;gap:6px}
+.mats svg{width:46px;height:46px}
+.mats .m-mat{fill:var(--card)}
+.mats .m-txt{fill:var(--card-ink);font:800 11px var(--font)}
+.mats .m-ring{fill:none;stroke-width:3.5}
+.empty{margin:6px 0 0;font-size:15px;color:var(--ink2)}
+.imgwrap img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 6px 0 var(--shadow)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="logo" href="#" id="home" aria-label="Brim, today's glasses"><b>Brim</b><span id="dayno"></span></a>
+  <nav class="icons" aria-label="Menu">
+    <button class="ib" id="bHow" type="button" aria-label="How to play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.3a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.3-2.7 4"/><circle cx="12" cy="17.4" r=".7" fill="currentColor"/></svg></button>
+    <button class="ib" id="bStats" type="button" aria-label="Your record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M10 20V6M15 20v-9M20 20V9"/></svg></button>
+    <button class="ib" id="bSet" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></button>
+  </nav>
+</header>
+
+<main id="game">
+  <section class="wall" aria-label="The glass">
+    <div class="head">
+      <div class="prog" id="prog"></div>
+      <h1 class="ttl" id="ttl">Fill it to the brim</h1>
+      <p class="sub">Every card hides a real number. Get as close to the rim as you dare, then serve.</p>
+    </div>
+    <div class="stage">
+      <div class="gbox" id="gbox">
+        <canvas id="cv" aria-hidden="true"></canvas>
+        <svg id="gsvg" viewBox="0 0 240 322" aria-hidden="true"></svg>
+        <div class="stamp" id="stamp" aria-hidden="true"></div>
+      </div>
+      <div class="read">
+        <div class="tot" id="tot">0</div>
+        <div class="of" id="of"></div>
+        <div class="pct" id="pct">Empty glass</div>
+        <p class="last" id="last"></p>
+        <button class="btn" id="act" type="button"></button>
+        <div><button class="lnk" id="act2" type="button" hidden>Back to your tab</button></div>
+      </div>
+    </div>
+  </section>
+  <section class="counter" aria-label="Cards">
+    <div class="cin">
+      <h2 class="sr">Cards to pour</h2>
+      <div class="shelf" id="shelf"></div>
+      <div class="lf"><p class="legend" id="legend"><i></i><span>Best possible mix</span></p><p class="foot" id="foot"></p></div>
+    </div>
+  </section>
+</main>
+
+<main id="tab" hidden>
+  <section class="tabwall" aria-label="Your result">
+    <div class="coaster" id="coaster" role="img"></div>
+    <div class="tabhead">
+      <h1 id="tabT">Your tab</h1>
+      <p id="tabP"></p>
+      <div class="share">
+        <button class="btn" id="bCopy" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span id="bCopyT">Copy result</span></button>
+        <button class="btn alt" id="bImg" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m20 15-4.5-4.5L6 20"/></svg>Share picture</button>
+      </div>
+      <div class="copied" id="copied" aria-live="polite"></div>
+      <p class="next" id="nextBrim"></p>
+    </div>
+  </section>
+  <section class="counter" aria-label="Today's glasses">
+    <div class="cin tabbody">
+      <div>
+        <h2 class="sr">Today's glasses</h2>
+        <div class="rows" id="rows"></div>
+      </div>
+      <div class="side">
+        <div class="stat4" id="stat4"></div>
+        <div class="plus">
+          <h3>Still thirsty?</h3>
+          <p id="plusP">Pour a practice glass from any deck. It won't touch your streak.</p>
+          <button class="btn" id="bPractice" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l-1.6 17.2a1 1 0 0 1-1 .8H8.6a1 1 0 0 1-1-.8z"/><path d="M6.7 10h10.6"/></svg>Pour a practice glass</button>
+        </div>
+        <p class="src" id="srcs"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="dlg" id="dHow" hidden role="dialog" aria-modal="true" aria-labelledby="hHow">
+  <div class="panel">
+    <h2 id="hHow">House rules</h2>
+    <button class="ib x" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="steps">
+      <div class="step">
+        <svg viewBox="0 0 62 70" aria-hidden="true"><rect class="hw-c" x="30" y="1" width="27" height="17" rx="4" transform="rotate(16 43 10)"/><path class="hw-l" d="M29.5 17 h4 l-.6 28 h-2.8z"/><path class="hw-l" d="M16.4 44 L45.6 44 L43 64 Q31 67 19 64Z"/><path class="hw-e" d="M12 26 L18 65 Q31 69 44 65 L50 26"/></svg>
+        <div><b>Pour a card</b><p>Every card hides a real number. Tap one to pour it into the glass.</p></div>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 62 70" aria-hidden="true"><path class="hw-s" d="M12 26 Q31 16 50 26 L52.4 44 Q54 50 51 52 Q49 46 47.8 40 L44 65 Q31 69 18 65 L15 44 Q13 50 10 49 Q11 42 12 26Z"/><path class="hw-e" d="M12 26 L18 65 Q31 69 44 65 L50 26"/><ellipse class="hw-s" cx="31" cy="68" rx="24" ry="3"/></svg>
+        <div><b>Don't spill</b><p>The rim is the target. Go over and the glass spills, which scores zero.</p></div>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 62 70" aria-hidden="true"><path class="hw-l" d="M12.6 30 L49.4 30 L44 65 Q31 69 18 65Z"/><path class="hw-e" d="M12 26 L18 65 Q31 69 44 65 L50 26"/><path class="hw-g" d="M52 4 l2 5 5 2 -5 2 -2 5 -2-5 -5-2 5-2z"/><path class="hw-g" d="M9 9 l1.3 3.2 3.2 1.3 -3.2 1.3 -1.3 3.2 -1.3-3.2 -3.2-1.3 3.2-1.3z"/></svg>
+        <div><b>Serve when you're happy</b><p>Then every number turns over and you see the best mix you could have poured.</p></div>
+      </div>
+    </div>
+    <p class="small">Three glasses a day, the same for everyone. Your score is the average of the three. New glasses at midnight: one sport, one piece of history and one wildcard. Every glass credits where its numbers come from.</p>
+    <button class="btn" type="button" data-close data-first id="howGo">Pour the first glass</button>
+  </div>
+</div>
+
+<div class="dlg" id="dStats" hidden role="dialog" aria-modal="true" aria-labelledby="hStats">
+  <div class="panel">
+    <h2 id="hStats">Your record</h2>
+    <button class="ib x" type="button" data-close data-first aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="st4" id="st4"></div>
+    <div id="statsBody"></div>
+  </div>
+</div>
+
+<div class="dlg" id="dSet" hidden role="dialog" aria-modal="true" aria-labelledby="hSet">
+  <div class="panel">
+    <h2 id="hSet">Settings</h2>
+    <button class="ib x" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div style="margin-top:8px">
+      <div class="sw"><div><b id="lSound">Sound</b><span>Glugs, clinks and splashes. The glug gets higher as the glass fills.</span></div><button class="tg" type="button" role="switch" id="tSound" aria-labelledby="lSound" data-first></button></div>
+      <div class="sw"><div><b id="lBuzz">Vibration</b><span>On phones that support it.</span></div><button class="tg" type="button" role="switch" id="tBuzz" aria-labelledby="lBuzz"></button></div>
+      <div class="sw"><div><b id="lEye">Pour by eye</b><span>Hide the numbers and markings until you serve. Starts with your next glass.</span></div><button class="tg" type="button" role="switch" id="tEye" aria-labelledby="lEye"></button></div>
+    </div>
+    <p class="small" id="setFoot" hidden style="margin:16px 0 0"><a href="privacy.html">Privacy</a>: no accounts, no cookies, your results stay on your device.</p>
+  </div>
+</div>
+
+<div class="dlg" id="dImg" hidden role="dialog" aria-modal="true" aria-labelledby="hImg">
+  <div class="panel">
+    <h2 id="hImg">Your picture</h2>
+    <button class="ib x" type="button" data-close data-first aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <p class="small" style="margin-top:8px">Press and hold the picture to save it, or copy it and paste it into a chat or story.</p>
+    <div class="imgwrap" id="imgwrap"></div>
+    <div style="height:16px"></div>
+    <button class="btn" type="button" id="bCopyImg">Copy picture</button>
+    <div class="copied" id="copiedImg" aria-live="polite"></div>
+  </div>
+</div>
+
+<div class="sr" aria-live="polite" id="live"></div>
+
+<script type="application/json" id="decks"><!--DECKS--></script>
+<script>
+<!--ENGINE-->
+</script>
+<script>
+<!--APP-->
+</script>
+</body>
+</html>
