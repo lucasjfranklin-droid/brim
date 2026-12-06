@@ -111,13 +111,16 @@ Scoring: a glass scores its fill percentage, a spill scores 0, and the day is th
 **How the numbers stay true.** Only figures that can't quietly change go in: retired players and drivers, finished TV series, closed Broadway shows, past auctions, completed tournaments and voyages, and tables that add up exactly (the Super Bowl and Champions League totals match the number of finals played). Active players were left out on purpose, so there's no Messi, Djokovic, Joe Root or Scottie Scheffler until their careers end or you add a dated snapshot. Figures people argue about (country areas, river lengths, volcano heights, war start dates) are out too. Journey lengths and ages are worked out from start and end dates in Python rather than typed in, except for ancient figures (Augustus, Caesar, Cleopatra, Alexander), Shakespeare and Joan of Arc, whose ages are the ones usually given.
 
 **What was checked against a source (6 December 2026).**
+Every deck added in this round has now been checked.
 - Test runs: all 67 players match ESPNcricinfo's Statsguru exactly.
 - Famous lives: all 62 ages agree with Wikidata's birth and death dates.
+- Golf majors: all 45 men match Wikipedia's list of men's major winners, and all 20 women match its LPGA list.
+- Great journeys: every start and end date or time matches the journey's Wikipedia article, the list of interplanetary voyages or the circumnavigation lists. Breitling Orbiter 3 uses the FAI's ratified 477 h 47 min. Titanic's voyage is now worked out in GMT (4 d 17 h 18 min, not 4 d 14 h 20 min), and the Mayflower's 66 days now come from its dates (6 September to 11 November 1620, Old Style).
+- Speed records: every figure matches Wikipedia, Guinness World Records or the FAI. Fixed: Blue Bird (485 km/h) and Rocket (48 km/h). Eurostar's everyday top speed could change, so it became the 2003 record run (334.7 km/h). Facts no longer say a record "still stands", so they can't go out of date.
+- Song lengths: each matches the length in the song's own Wikipedia infobox, album version where it lists more than one. Ten were off by one to six seconds, mostly because they came from a different release, and now match. Other releases and remasters often differ by a second or two.
 - Compared with Wikidata: ship lengths, painting sizes, TV episode counts, bridge, canal and wall lengths, the newer moon and asteroid sizes, and the Apollo, Gemini, Vostok and Friendship 7 mission times. Small differences were corrected.
-- Women's golf majors: all 20 match Wikipedia's LPGA list.
-- Dropped because sources disagree: the Trans-Canada Highway, the first transcontinental railroad, the Gokstad ship, Nereid and Mr. Bean. Scrubs was dropped because it has a revival under way.
+- Dropped because sources disagree: the Trans-Canada Highway, the first transcontinental railroad, the Gokstad ship, Nereid, Mr. Bean, Alcock and Brown's flight time, the Bell X-1's speed, the Model T's top speed and Winning Brew's speed. Scrubs was dropped because it has a revival under way.
 - Kept where Wikidata differs from Wikipedia's widely quoted figure: the Mona Lisa (77 × 53 cm), The Last Supper (460 × 880 cm), The School of Athens (500 × 770 cm), The Last Judgment (1,370 × 1,200 cm) and The Office (201 episodes). Frescoes and panels get measured in different ways.
-- Not yet checked against a source: men's golf majors, song lengths, speed records, and the dates behind Great journeys (apart from the space missions above).
 
 **Notes on specific decks.** The sugar deck uses Action on Sugar's survey of UK sharing bags (December 2017 to January 2018), because no single source gives per-bar figures for enough bars. The bag size is in each card's name, which turns it into a good estimation puzzle. Flight distances are worked out from airport coordinates in OurAirports' open data, so they're as-the-crow-flies, not flight paths. Song lengths are album versions unless the card says otherwise.
 

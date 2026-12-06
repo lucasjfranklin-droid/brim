@@ -36,11 +36,12 @@ JOURNEYS = [
     ["Nellie Bly's race round the world", dur(72, 6, 11), "Beat Phileas Fogg's fictional 80 days, 1889 to 1890"],
     ["Ellen MacArthur's solo voyage", dur(71, 14, 18, 33), "A round-the-world record when she set it, 2005"],
     ["Columbus, Spain to the Bahamas", days((1492, 8, 3), (1492, 10, 12)), "1492"],
-    ["The Mayflower to Cape Cod", 66, "1620"],
+    ["The Mayflower to Cape Cod", days((1620, 9, 6), (1620, 11, 11)), "Plymouth to anchoring off Cape Cod, 1620"],
     ["Amundsen's trek to the South Pole", days((1911, 10, 19), (1911, 12, 14)), "Five weeks ahead of Scott, 1911"],
     ["Graf Zeppelin round the world", dur(21, 5, 31), "An airship, 1929"],
+    # FAI's ratified duration, 477 h 47 min (some pages quote 19 d 21 h 55 min).
     ["Breitling Orbiter 3", dur(19, 21, 47), "The first balloon flight round the world, 1999"],
-    ["Shackleton's lifeboat voyage", days((1916, 4, 24), (1916, 5, 10)), "1,300 km of Southern Ocean in a 7-metre boat, 1916"],
+    ["Shackleton's lifeboat voyage", days((1916, 4, 24), (1916, 5, 10)), "Across the Southern Ocean in a 7-metre boat, 1916"],
     ["Steve Fossett's solo balloon flight", dur(13, 8, 33), "The first solo flight round the world in a balloon, 2002"],
     ["Apollo 17", dur(12, 13, 51, 59), "The last Moon landing, 1972"],
     ["Pony Express, Missouri to California", 10, "Riders swapped horses every 10 to 15 miles"],
@@ -48,17 +49,17 @@ JOURNEYS = [
     ["Apollo 11", dur(8, 3, 18, 35), "The first Moon landing, 1969"],
     ["Apollo 8", dur(6, 3, 0, 42), "The first crew to orbit the Moon, 1968"],
     ["Apollo 13", dur(5, 22, 54, 41), "Came home safely after an explosion, 1970"],
-    ["Titanic's only voyage", dur(4, 14, 20), "From Southampton until she sank, 1912"],
+    # Noon at Southampton (GMT) to 05:18 GMT, which was 02:20 ship's time.
+    ["Titanic's only voyage", dur(4, 17, 18), "From leaving Southampton at noon until she sank, 1912"],
     ["Lindbergh, New York to Paris", dur(0, 33, 30), "The first solo nonstop Atlantic flight, 1927"],
-    ["Alcock and Brown's Atlantic flight", dur(0, 15, 57), "The first nonstop Atlantic flight, 1919"],
     ["Amelia Earhart's Atlantic flight", dur(0, 14, 56), "The first woman to fly it solo, 1932"],
     ["Concorde, New York to London", dur(0, 2, 52, 59), "Its fastest crossing, 1996"],
-    ["Voyager 2, Earth to Neptune", days((1977, 8, 20), (1989, 8, 25)), "Still the only spacecraft to visit Neptune"],
+    ["Voyager 2, Earth to Neptune", days((1977, 8, 20), (1989, 8, 25)), "The first spacecraft to visit Neptune"],
     ["Galileo, Earth to Jupiter", days((1989, 10, 18), (1995, 12, 7)), ""],
     ["Joshua Slocum's solo voyage", days((1895, 4, 24), (1898, 6, 27)), "The first person to sail round the world alone, 1895 to 1898"],
     ["Drake's voyage round the world", days((1577, 12, 13), (1580, 9, 26)), "1577 to 1580"],
-    ["Polyakov's stay on the Mir station", dur(437, 17, 58), "The longest single trip in space, 1994 to 1995"],
-    ["Scott Kelly's year in space", dur(340, 8, 42), "2015 to 2016"],
+    ["Polyakov's stay on the Mir station", dur(437, 17, 58), "A record single trip in space, 1994 to 1995"],
+    ["Scott Kelly's year in space", dur(340, 8, 43), "2015 to 2016"],
     ["Viking 1, Earth to Mars", days((1975, 8, 20), (1976, 7, 20)), "The first successful Mars landing, 1976"],
     ["Vasco da Gama, Lisbon to India", days((1497, 7, 8), (1498, 5, 20)), "1497 to 1498"],
     ["Knox-Johnston's nonstop solo voyage", days((1968, 6, 14), (1969, 4, 22)), "The first nonstop solo trip round the world, 1968 to 1969"],
@@ -71,7 +72,7 @@ JOURNEYS = [
     ["Apollo 15", dur(12, 7, 11, 53), "The first to drive a rover on the Moon, 1971"],
     ["Apollo 12", dur(10, 4, 36, 24), "1969"],
     ["Kingsford Smith across the Pacific", days((1928, 5, 31), (1928, 6, 9)), "California to Australia with two stops, 1928"],
-    ["SS United States across the Atlantic", dur(3, 10, 40), "Still the fastest liner crossing, 1952"],
+    ["SS United States across the Atlantic", dur(3, 10, 40), "Won the Blue Riband on her maiden voyage, 1952"],
     ["Vostok 6", dur(2, 22, 50), "Valentina Tereshkova, the first woman in space, 1963"],
     ["Friendship 7", dur(0, 4, 55, 23), "John Glenn, the first American to orbit the Earth, 1962"],
     ["Vostok 1", dur(0, 1, 48), "Yuri Gagarin, the first person in space, 1961"],
@@ -267,44 +268,41 @@ LIVES = [
 ]
 
 SPEEDS = rows("""
-Apollo 10 crew, 1969 | 39897 | The fastest humans ever
-X-15 rocket plane, 1967 | 7274 | Still the fastest crewed plane
-SR-71 Blackbird, 1976 | 3529.6 | The fastest jet-powered plane
+Apollo 10 crew, 1969 | 39897 | On the way home from the Moon
+X-15 rocket plane, 1967 | 7274 | Mach 6.7, flown by William Knight
+SR-71 Blackbird, 1976 | 3529.6 | An absolute speed record, about Mach 3.3
 Concorde | 2179 | Twice the speed of sound
 Felix Baumgartner's skydive, 2012 | 1357.6 | Broke the sound barrier with no vehicle at all
 Thrust SSC, 1997 | 1228 | The first car to break the sound barrier
-Bell X-1, 1947 | 1127 | The first plane to break the sound barrier
 L0 maglev train, 2015 | 603 |
-Top Oil-Ack Attack motorcycle, 2010 | 605.7 | The motorcycle land speed record
-TGV, 2007 | 574.8 | The fastest train on wheels
-Satwiksairaj Rankireddy's smash, 2023 | 565 | Badminton: the fastest hit in any racket sport
-Spirit of Australia, 1978 | 511.1 | The water speed record, still standing
+Top Oil-Ack Attack motorcycle, 2010 | 605.7 | A motorcycle land speed record, at Bonneville
+TGV, 2007 | 574.8 | A world record for a train on wheels
+Satwiksairaj Rankireddy's smash, 2023 | 565 | A badminton world record, set in a test hall in Japan
+Spirit of Australia, 1978 | 511.1 | A water speed record, in a boat built in a backyard
 Bugatti Chiron Super Sport 300+, 2019 | 490.5 |
-Blue Bird, 1935 | 484.6 | The first car past 300 mph
-Eurocopter X3, 2013 | 472 | A helicopter record
+Blue Bird, 1935 | 485 | The first car past 300 mph
+Eurocopter X3, 2013 | 472 | An unofficial helicopter speed record
 Shanghai maglev, 2004 | 431 | Its top speed in passenger service
 Rimac Nevera electric car, 2022 | 412 |
 Peregrine falcon, diving | 389 | The fastest animal
-Eurostar | 300 | Its everyday top speed
+Eurostar test run, 2003 | 334.7 | On Britain's first high-speed line, before it opened
 Denise Mueller-Korenek's bicycle, 2018 | 296 | Paced behind a dragster
 Sam Groth's tennis serve, 2012 | 263 |
-Ivan Origone on skis, 2016 | 255 | The speed skiing record
+Ivan Origone on skis, 2016 | 255 | A speed skiing world record when he set it
 Formula Rossa roller coaster | 240 |
 Shinkansen 0 Series, 1964 | 210 | The first bullet train
 Kingda Ka roller coaster | 206 |
 Mallard, 1938 | 203 | The steam locomotive record
 Denis Kulyash's slapshot, 2011 | 177.5 | Ice hockey
 Aroldis Chapman's fastball, 2010 | 170.3 |
-Shoaib Akhtar's delivery, 2003 | 161.3 | The fastest ball in cricket
+Shoaib Akhtar's delivery, 2003 | 161.3 | The first ball officially measured over 100 mph
 Flying Scotsman, 1934 | 160.9 | The first steam train officially timed at 100 mph
-Todd Reichert's pedal-powered bike, 2016 | 144.2 | The human-powered speed record
+Todd Reichert's pedal-powered bike, 2016 | 144.2 | In a streamlined recumbent bike
 Hindenburg airship | 135 |
-Vestas Sailrocket 2, 2012 | 121.2 | The sailing speed record
-Shanghai Tower lifts | 74 |
-Ford Model T | 72 | Flat out, at about 45 mph
-Winning Brew, racehorse, 2008 | 70.8 |
-Stephenson's Rocket, 1829 | 47 |
-Usain Bolt, 2009 | 44.7 | His top speed in the 100 m world record
+Vestas Sailrocket 2, 2012 | 121.2 | A sailing speed record over 500 metres
+Shanghai Tower lift | 74 | The world's fastest lift in 2016
+Stephenson's Rocket, 1829 | 48 | At the Rainhill trials
+Usain Bolt, 60 to 80 m, 2009 | 44.7 | His average over those 20 metres of the 100 m world record
 Benz Patent-Motorwagen, 1886 | 16 | The first car
 """)
 
@@ -505,35 +503,37 @@ def mmss(m, s):
     return round(m + s / 60, 4)
 
 
+# Each length is the one in the song's own Wikipedia infobox (album version where it lists
+# more than one). Other releases and remasters often run a second or two longer or shorter.
 SONGS = [
-    ["Echoes, Pink Floyd", mmss(23, 31), "Takes up a whole side of the album"],
+    ["Echoes, Pink Floyd", mmss(23, 29), "Takes up a whole side of the album"],
     ["In-A-Gadda-Da-Vida, Iron Butterfly", mmss(17, 5), ""],
-    ["All Too Well (10 Minute Version), Taylor Swift", mmss(10, 13), "The longest number one in US history"],
+    ["All Too Well (10 Minute Version), Taylor Swift", mmss(10, 13), "Became the longest song to top the US chart, 2021"],
     ["November Rain, Guns N' Roses", mmss(8, 57), ""],
     ["Purple Rain, Prince", mmss(8, 41), "The album version"],
-    ["Stairway to Heaven, Led Zeppelin", mmss(8, 2), "Never released as a single in the UK or US"],
-    ["Hey Jude, The Beatles", mmss(7, 11), ""],
+    ["Stairway to Heaven, Led Zeppelin", mmss(8, 2), "The most requested song on American rock radio in the 1970s"],
+    ["Hey Jude, The Beatles", mmss(7, 12), ""],
     ["Hotel California, Eagles", mmss(6, 30), ""],
     ["Like a Rolling Stone, Bob Dylan", mmss(6, 13), ""],
     ["Thriller, Michael Jackson", mmss(5, 57), ""],
-    ["Sweet Child o' Mine, Guns N' Roses", mmss(5, 56), ""],
-    ["Bohemian Rhapsody, Queen", mmss(5, 55), "No chorus at all"],
-    ["Lose Yourself, Eminem", mmss(5, 26), ""],
+    ["Sweet Child o' Mine, Guns N' Roses", mmss(5, 55), ""],
+    ["Bohemian Rhapsody, Queen", mmss(5, 55), "Five parts: intro, ballad, opera, hard rock and a quiet ending"],
+    ["Lose Yourself, Eminem", mmss(5, 20), ""],
     ["Smells Like Teen Spirit, Nirvana", mmss(5, 1), ""],
+    ["Billie Jean, Michael Jackson", mmss(4, 57), ""],
     ["Africa, Toto", mmss(4, 55), ""],
-    ["Billie Jean, Michael Jackson", mmss(4, 54), ""],
     ["Thunderstruck, AC/DC", mmss(4, 52), ""],
-    ["4′33″, John Cage", mmss(4, 33), "Four and a half minutes of silence"],
+    ["4′33″, John Cage", mmss(4, 33), "The performers play nothing at all"],
     ["Uptown Funk, Mark Ronson and Bruno Mars", mmss(4, 30), ""],
-    ["Wonderwall, Oasis", mmss(4, 18), ""],
+    ["Wonderwall, Oasis", mmss(4, 19), ""],
     ["Let It Be, The Beatles", mmss(4, 3), "The album version"],
-    ["Shape of You, Ed Sheeran", mmss(3, 53), ""],
+    ["Shape of You, Ed Sheeran", mmss(3, 54), ""],
     ["Rolling in the Deep, Adele", mmss(3, 48), ""],
-    ["Never Gonna Give You Up, Rick Astley", mmss(3, 33), ""],
-    ["Blinding Lights, The Weeknd", mmss(3, 20), ""],
+    ["Never Gonna Give You Up, Rick Astley", mmss(3, 35), ""],
+    ["Blinding Lights, The Weeknd", mmss(3, 22), ""],
     ["Bad Guy, Billie Eilish", mmss(3, 14), ""],
     ["Imagine, John Lennon", mmss(3, 3), ""],
-    ["Yesterday, The Beatles", mmss(2, 5), ""],
+    ["Yesterday, The Beatles", mmss(2, 3), ""],
     ["Old Town Road, Lil Nas X", mmss(1, 53), "The original, before the remix"],
 ]
 
@@ -661,7 +661,7 @@ MORE_ROUTES = [
 def decks():
     return [
         dict(id="journeys", name="Great journeys", shelf="history", title="Travel {T} days on history's great journeys", sfx="days", dp="auto",
-             source="Start and end dates and official mission times, worked out to the day (Wikipedia)", url="https://en.wikipedia.org/wiki/Circumnavigation", items=JOURNEYS),
+             source="Start and end dates and official mission times, worked out to the day (Wikipedia, FAI)", url="https://en.wikipedia.org/wiki/Circumnavigation", items=JOURNEYS),
         dict(id="canvases", name="Painting sizes", shelf="history", title="Cover {T} m² of wall with famous paintings", sfx="m²", dp="auto",
              source="Height times width of each painting (Wikipedia, Wikidata)", url="https://en.wikipedia.org/wiki/List_of_largest_paintings", items=CANVASES),
         dict(id="ships", name="Famous ships", shelf="history", title="Line up {T} m of famous ships", sfx="m", dp="auto",
@@ -681,7 +681,7 @@ def decks():
         dict(id="tv", name="TV episodes", shelf="wild", title="Binge {T} episodes", sfx="episodes", dp=0, exact=True,
              source="Episodes in each finished series (Wikipedia, Wikidata)", url="https://en.wikipedia.org/wiki/Lists_of_television_series", items=TV),
         dict(id="songs", name="Song lengths", shelf="wild", title="Play {T} minutes of famous songs", fmt="min",
-             source="Running time of each recording, album versions unless noted (Wikipedia)", url="https://en.wikipedia.org/wiki/Bohemian_Rhapsody", items=SONGS),
+             source="Running time of each recording as its Wikipedia article gives it, album versions unless noted", url="https://en.wikipedia.org/wiki/Bohemian_Rhapsody", items=SONGS),
         dict(id="monopoly", name="Monopoly", shelf="wild", title="Buy {T} of Monopoly property", pre="£", dp=0, exact=True,
              source="Prices on the classic London Monopoly board", url="https://en.wikipedia.org/wiki/Monopoly_(game)", items=MONOPOLY),
         dict(id="games", name="Game pieces", shelf="wild", title="Count {T} from famous games", dp=0, exact=True,
