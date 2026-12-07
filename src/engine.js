@@ -153,17 +153,57 @@
     return { deck: deck.id, target: c.T, cards: cards.map(x => x.i), best, bestSum: c.best };
   }
 
-  // Each day pours one glass from each shelf: a wildcard, a sport and a piece of history.
-  // A shelf's decks sit in fixed groups of three. Every cycle shuffles the order inside each
-  // group, so a deck always comes back after (shelf size ± 2) days: never sooner, never much later.
-  const SHELVES = ["wild", "sport", "history"], GROUP = 3;
-  function pickDeck(decks, shelf, day) {
-    const list = decks.filter(d => (d.shelf || "wild") === shelf).sort((a, b) => (a.id < b.id ? -1 : 1));
-    const n = list.length, c = Math.floor((day - 1) / n), p = (day - 1) % n;
-    const base = shuffle(list, rng(hash(`brim-shelf-${shelf}`)));
-    const s = p - (p % GROUP);
-    return shuffle(base.slice(s, s + GROUP), rng(hash(`brim-cycle-${shelf}-${c}-${s}`)))[p - s];
+  // Each day pours three glasses: a sport, a piece of history and a third glass that takes turns,
+  // pop culture on even days and the wider world on odd days. That split began on day 4. Days 1
+  // to 3 drew their third glass from one mixed shelf, so those three decks are fixed here.
+  const SHELVES = ["sport", "history", "pop", "world"], GROUP = 3, SPLIT = 4;
+  const THIRD_BEFORE_SPLIT = ["monopoly", "movies", "tv"];
+  const thirdShelf = day => (day % 2 === 0 ? "pop" : "world");
+  // A shelf's own days, counted from 0, and the calendar days they fall on.
+  const shelfDay = (shelf, t) => (shelf === "pop" ? SPLIT + 2 * t : shelf === "world" ? SPLIT + 1 + 2 * t : t + 1);
+  const shelfIndex = (shelf, day) => (shelf === "pop" ? (day - SPLIT) / 2 : shelf === "world" ? (day - SPLIT - 1) / 2 : day - 1);
+  // A shelf deals its decks in cycles. A cycle takes the decks the shelf holds on its first day,
+  // in a fixed order, cut into groups of three, and shuffles the order inside each group. So a deck
+  // comes back after (shelf size ± 2) of the shelf's days: never sooner, never much later.
+  // The fixed order puts decks new to the game first, then decks nobody has played yet, then decks
+  // already dealt. A deck added later carries a "from" day: it joins the back of the order at the
+  // first cycle that starts on or after that day, so adding a deck never changes a day already dealt.
+  const ROTA = new Map();
+  function rota(decks, shelf) {
+    let r = ROTA.get(shelf);
+    if (r && r.decks === decks) return r;
+    const start = shelfDay(shelf, 0), dealt = new Map(), byId = (a, b) => (a.id < b.id ? -1 : 1);
+    if (shelf === "pop" || shelf === "world") for (const id of THIRD_BEFORE_SPLIT) dealt.set(id, (dealt.get(id) || 0) + 1);
+    const mine = decks.filter(d => d.shelf === shelf), from = d => d.from || 1;
+    const band = d => (from(d) === start ? 0 : dealt.has(d.id) ? 2 : 1);
+    let order = [];
+    for (const b of [0, 1, 2]) {
+      const list = mine.filter(d => from(d) <= start && band(d) === b).sort(byId);
+      order = order.concat(shuffle(list, rng(hash(b ? `brim-shelf-${shelf}-${b}` : `brim-shelf-${shelf}`))));
+    }
+    const later = [...new Set(mine.filter(d => from(d) > start).map(from))].sort((a, b) => a - b);
+    for (const f of later) order = order.concat(shuffle(mine.filter(d => from(d) === f).sort(byId), rng(hash(`brim-shelf-${shelf}-from-${f}`))));
+    r = { decks, order, from, picks: [], count: dealt, cycle: 0 };
+    ROTA.set(shelf, r);
+    return r;
   }
+  // The deck a shelf deals on its t-th day, and how many times that deck was dealt before.
+  function shelfPick(decks, shelf, t) {
+    const r = rota(decks, shelf);
+    while (r.picks.length <= t) {
+      const c = r.cycle++, live = r.order.filter(d => r.from(d) <= shelfDay(shelf, r.picks.length));
+      if (!live.length) throw new Error(`No decks on the ${shelf} shelf`);
+      for (let s = 0; s < live.length; s += GROUP) {
+        for (const d of shuffle(live.slice(s, s + GROUP), rng(hash(`brim-cycle-${shelf}-${c}-${s}`)))) {
+          const k = r.count.get(d.id) || 0;
+          r.count.set(d.id, k + 1);
+          r.picks.push({ deck: d, k });
+        }
+      }
+    }
+    return r.picks[t];
+  }
+  function pickDeck(decks, shelf, day) { return shelfPick(decks, shelf, shelfIndex(shelf, day)).deck; }
   // No repeats. When a deck comes back, it deals from the cards that have waited longest since
   // they were last used, letting in more recently used cards only if those can't make a fair
   // glass. It never deals a card from its previous turn, never deals the same twelve cards twice,
@@ -195,9 +235,10 @@
     }
     return m.turns[k];
   }
-  function shelfSize(decks, shelf) { return decks.filter(d => (d.shelf || "wild") === shelf).length; }
+  // The day's three glasses, in an order that changes daily.
   function dayPlan(decks, day) {
-    const picks = SHELVES.map(sh => ({ deck: pickDeck(decks, sh, day), k: Math.floor((day - 1) / shelfSize(decks, sh)) }));
+    const third = day < SPLIT ? { deck: decks.find(d => d.id === THIRD_BEFORE_SPLIT[day - 1]), k: 0 } : shelfPick(decks, thirdShelf(day), shelfIndex(thirdShelf(day), day));
+    const picks = [third, shelfPick(decks, "sport", day - 1), shelfPick(decks, "history", day - 1)];
     const order = shuffle([0, 1, 2], rng(hash("brim-order-" + day)));
     return order.map(i => turn(picks[i].deck, picks[i].k));
   }
@@ -280,6 +321,6 @@
     return "Half measures";
   }
 
-  const api = { rng, hash, makeGlass, dayPlan, pickDeck, turn, subsetSums, bestUnder, fmt, fmtTarget, targetText, title, fact, ordinal, verdict, SHELVES };
+  const api = { rng, hash, makeGlass, dayPlan, pickDeck, thirdShelf, turn, subsetSums, bestUnder, fmt, fmtTarget, targetText, title, fact, ordinal, verdict, SHELVES, SPLIT, THIRD_BEFORE_SPLIT };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.BrimEngine = api;
 })(typeof window !== "undefined" ? window : globalThis);

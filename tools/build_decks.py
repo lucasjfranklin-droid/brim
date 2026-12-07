@@ -8,6 +8,9 @@ import csv, json, os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
+# A sport and a piece of history every day; the third glass takes turns between pop culture
+# and the wider world (see src/engine.js).
+SHELVES = ("sport", "history", "pop", "world")
 
 # ---------------------------------------------------------------- people
 # World Bank population estimates (SP.POP.TOTL), latest year, UN member states.
@@ -433,21 +436,21 @@ def tri(rows):
 def main():
     ppl, year = people()
     decks = [
-        {"id": "people", "name": "People", "shelf": "wild", "verb": "Fill it to", "unit": "people", "fmt": "people",
+        {"id": "people", "name": "People", "shelf": "world", "verb": "Fill it to", "unit": "people", "fmt": "people",
          "rank": "most populous country",
          "source": f"World Bank population estimates, {year}", "url": "https://data.worldbank.org/indicator/SP.POP.TOTL",
          "items": ppl},
-        {"id": "movies", "name": "Box office", "shelf": "wild", "verb": "Fill it to", "unit": "at the box office", "fmt": "usd",
+        {"id": "movies", "name": "Box office", "shelf": "pop", "verb": "Fill it to", "unit": "at the box office", "fmt": "usd",
          "rank": "highest-grossing film of all time",
          "source": "Box Office Mojo, worldwide lifetime gross, December 2026", "url": "https://www.boxofficemojo.com/chart/ww_top_lifetime_gross/",
          "items": movies()},
-        {"id": "tall", "name": "Tall things", "shelf": "wild", "verb": "Stack", "unit": "of buildings and towers", "fmt": "m",
+        {"id": "tall", "name": "Tall things", "shelf": "world", "verb": "Stack", "unit": "of buildings and towers", "fmt": "m",
          "source": "Architectural height for buildings (Wikipedia list of tallest buildings); full height for towers and monuments", "url": "https://en.wikipedia.org/wiki/List_of_tallest_buildings",
          "items": tri(TALL)},
-        {"id": "peaks", "name": "Peaks", "shelf": "wild", "verb": "Stack", "unit": "of mountain", "fmt": "m",
+        {"id": "peaks", "name": "Peaks", "shelf": "world", "verb": "Stack", "unit": "of mountain", "fmt": "m",
          "source": "Summit elevation above sea level, standard published figures", "url": "https://en.wikipedia.org/wiki/List_of_highest_mountains_on_Earth",
          "items": tri(PEAKS)},
-        {"id": "space", "name": "Planets and moons", "shelf": "wild", "verb": "Line up", "unit": "of planets and moons", "fmt": "km",
+        {"id": "space", "name": "Planets and moons", "shelf": "world", "verb": "Line up", "unit": "of planets and moons", "fmt": "km",
          "source": "Diameters from NASA fact sheets (planets equatorial, moons mean)", "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/",
          "items": tri(SPACE)},
         {"id": "golds", "name": "Olympic golds", "shelf": "sport", "verb": "Fill it to", "unit": "Olympic golds", "fmt": "count", "exact": True,
@@ -455,18 +458,19 @@ def main():
          "source": "Summer Olympic gold medals through Paris 2024 (Wikipedia all-time medal table)", "url": "https://en.wikipedia.org/wiki/All-time_Olympic_Games_medal_table",
          "items": tri(GOLDS)},
     ]
-    import decks_more, decks_extra
-    decks += decks_more.decks() + decks_extra.decks()
+    import decks_more, decks_extra, decks_pop
+    decks += decks_more.decks() + decks_extra.decks() + decks_pop.decks()
     for d in decks:
         assert len(d["items"]) >= 28, (d["id"], len(d["items"]))
         assert len({i[0] for i in d["items"]}) == len(d["items"]), ("duplicate names", d["id"])
         assert all(i[1] > 0 for i in d["items"]), ("non-positive value", d["id"])
-    out = {"built": "2026-12-05", "decks": decks}
+        assert d["shelf"] in SHELVES, ("unknown shelf", d["id"], d["shelf"])
+    out = {"built": "2026-12-07", "decks": decks}
     path = os.path.join(DATA, "decks.json")
     with open(path, "w") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote", path, os.path.getsize(path), "bytes;", len(decks), "decks")
-    for sh in ("wild", "sport", "history"):
+    for sh in SHELVES:
         print(f"  {sh:8s}", {d["id"]: len(d["items"]) for d in decks if d["shelf"] == sh})
 
 if __name__ == "__main__":

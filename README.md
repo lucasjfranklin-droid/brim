@@ -10,14 +10,16 @@ It's a single static page: no server, no database and no accounts. Results live 
 src/index.html        the page: layout, styles, dialogs (placeholders get filled at build time)
 src/engine.js         daily glass generator, best-mix solver, number formatting
 src/app.js            the game: liquid animation, cards, scoring, the end-of-day tab, sharing, sound
-data/decks.json       the 39 decks of real numbers (built by tools/build_decks.py)
+data/decks.json       the 43 decks of real numbers (built by tools/build_decks.py)
 data/airports.json    airport coordinates for the flight-distance deck
 tools/build_decks.py  rebuilds decks.json from the raw data
-tools/decks_more.py   sport, history and wildcard decks, with sources
+tools/decks_more.py   sport, history, pop culture and wider-world decks, with sources
 tools/decks_extra.py  more decks: journeys, ships, famous lives, speed records, cricket, golf, TV, songs, Monopoly...
+tools/decks_pop.py    pop culture: F-words in films, weeks at No. 1, Pokémon weights, Wii and DS sales
 tools/build.py        inlines everything into dist/site/index.html (and dist/artifact/)
 tools/make_assets.py  icons, social image, manifest, privacy page, 404, headers
-tools/test_engine.js  plays ten years of days and checks every glass is fair and nothing repeats
+tools/test_engine.js  checks days already played never change, then plays ten years of days: every glass fair, nothing repeated
+tools/played_days.json  the glasses already dealt; tools/record_days.js adds each day once it has begun anywhere
 tools/shoot.py        plays a whole day in a headless browser and screenshots it
 config.json           your settings (below)
 dist/site/            the finished website (GitHub Actions rebuilds it on every push)
@@ -78,8 +80,9 @@ On Cloudflare Pages, turn on visit counting under **Metrics**, **Web Analytics**
 
 Every player gets the same three glasses for the same Brim number, generated in the browser from the date (like Wordle, each player's day starts at their own midnight).
 
-- **One glass from each shelf, every day:** a sport, a piece of history and a wildcard. The order of the three changes daily.
-- **Decks come back at a steady pace.** Each shelf keeps its decks in fixed groups of three and shuffles the order inside each group every cycle. So a sport or history deck comes back every 9 to 13 days and a wildcard deck every 15 to 19, never two days running and never after a long drought.
+- **Three glasses a day:** a sport, a piece of history, and a third glass that takes turns: pop culture on even-numbered days, the wider world on odd ones. The order of the three changes daily. The split began on day 4 (9 December 2026); days 1 to 3 drew their third glass from one mixed shelf.
+- **Decks come back at a steady pace.** Each shelf keeps its decks in a fixed order, cut into groups of three, and shuffles the order inside each group every cycle. So a sport or history deck comes back every 9 to 13 days, and a pop culture or wider-world deck every 16 to 26 (those two shelves get every other day each). Never two days running, never after a long drought.
+- **Days already played never change.** A new deck gets a `from` day and joins the back of its shelf's order at the first cycle that starts on or after that day, so earlier days keep their glasses. `tools/played_days.json` records each day once it has begun anywhere in the world, and the engine test, which runs before every deploy, fails if a change would deal any of them differently.
 - **Cards rest between turns.** When a deck comes back, it deals from the cards that have waited longest since they were last used, and only lets in more recently used cards if those can't make a fair glass. A deck never deals a card it used on its previous turn.
 - **No puzzle ever repeats.** A deck never deals the same twelve cards twice, and a new glass can share at most 8 of its 12 cards with any of that deck's last 40 glasses (more than a year of turns).
 - Decks that span huge ranges (Concorde's 3-hour crossing next to Voyager 2's 12 years) mostly deal a run of neighbouring cards, so every card in the hand matters, sometimes with one much bigger card as a trap. Other decks sample across their whole range: a couple of giants, some middling cards, several small ones for fine-tuning.
@@ -92,7 +95,7 @@ Every player gets the same three glasses for the same Brim number, generated in 
 - Decks of whole numbers (goals, titles, Oscars, medals, ages) can be filled exactly to 100%. The others always stop just short, so "to the brim" means 99.5% or more.
 - A page works out its day by replaying each of today's decks from launch day. That takes about 0.1 seconds for a day four years out and 0.2 seconds for ten.
 
-`node tools/test_engine.js` checks all of this. Over ten years of days (10,950 glasses) it currently finds no glass below the fairness bar, no hand dealt twice, no glass sharing more than 8 cards with its deck's recent glasses, and no card back sooner than 20 days (most cards wait one to nine months). Every one of the 2,146 cards gets played.
+`node tools/test_engine.js` checks all of this. Over ten years of days (10,950 glasses) it currently finds no glass below the fairness bar, no hand dealt twice, no glass sharing more than 8 cards with its deck's recent glasses, and no card back sooner than 20 days (most cards wait one to twelve months). Every one of the 2,412 cards gets played, and the days already played come out exactly as they were dealt.
 
 **What still recurs.** Facts do come back: the smallest decks (about 30 cards) bring a card back roughly once a month, and the biggest (populations, box office) about once a year. Always in a new mix with a new target, but a regular player will meet Mozart again. More cards per deck stretches that out.
 
@@ -100,15 +103,24 @@ Scoring: a glass scores its fill percentage, a spill scores 0, and the day is th
 
 ## The decks
 
-39 decks, built by `tools/build_decks.py` (newer ones live in `tools/decks_more.py` and `tools/decks_extra.py`). Each glass credits its source under the cards.
+43 decks, built by `tools/build_decks.py` (newer ones live in `tools/decks_more.py`, `tools/decks_extra.py` and `tools/decks_pop.py`). Each glass credits its source under the cards.
 
 **Sport (11):** World Cup goals, Premier League goals, Grand Slam singles titles, NFL touchdown passes, Formula 1 race wins, NBA career points, Olympic medals per athlete, Olympic golds by country, Test cricket runs, golf majors (men and women), and a trophy cabinet of European Cups and Super Bowls.
 
 **History (11):** days in the White House, reigns of English and British monarchs, Broadway runs, auction-record paintings, days in space, great journeys (Magellan to New Horizons, in days), painting sizes, famous ships, great builds (walls, canals, railways, bridges, tunnels), famous lives (age at death) and speed records through history.
 
-**Wildcard (17):** Nobel Prize winners by institution (Rockefeller, Kyoto, Meijo, IBM's Zurich lab; not just Harvard and Oxford), sugar in chocolate sharing bags, a litre of each metal, straight-line flight distances, island areas, lake depths, Oscars won, mountains, tall buildings, planets and moons, country populations, box office, TV episodes, song lengths, Monopoly property prices, game pieces and nature's numbers.
+**Pop culture (10):** box office, Oscars won, TV episodes, song lengths, weeks at No. 1 in the US, F-words in famous films, Pokémon weights, Wii and DS sales, Monopoly property prices and game pieces.
+
+**Wider world (11):** Nobel Prize winners by institution (Rockefeller, Kyoto, Meijo, IBM's Zurich lab; not just Harvard and Oxford), sugar in chocolate sharing bags, a litre of each metal, straight-line flight distances, island areas, lake depths, mountains, tall buildings, planets and moons, country populations and nature's numbers.
 
 **How the numbers stay true.** Only figures that can't quietly change go in: retired players and drivers, finished TV series, closed Broadway shows, past auctions, completed tournaments and voyages, and tables that add up exactly (the Super Bowl and Champions League totals match the number of finals played). Active players were left out on purpose, so there's no Messi, Djokovic, Joe Root or Scottie Scheffler until their careers end or you add a dated snapshot. Figures people argue about (country areas, river lengths, volcano heights, war start dates) are out too. Journey lengths and ages are worked out from start and end dates in Python rather than typed in, except for ancient figures (Augustus, Caesar, Cleopatra, Alexander), Shakespeare and Joan of Arc, whose ages are the ones usually given.
+
+**How the pop culture decks were checked (7 December 2026).**
+- F-words in films: 36 famous films, each with the count in Wikipedia's list of films that use the word most. Counters often disagree by a few, so every count comes from that one list, which cites a source for each film. The list's top two (Swearnet and a documentary about the word) were left out as not famous.
+- Weeks at No. 1: 142 songs, each matching the weeks at number one that Wikipedia's Billboard Hot 100 lists give for its decade, 1958 to the 2020s. Christmas songs are out because they come back every December, and so is everything from 2025 on, in case a run isn't over.
+- Pokémon weights: 58 Pokémon (base forms) from pokemondb's table of official Pokédex weights. Snorlax, Wailord, Celesteela, Gastly and Groudon were checked against pokemon.com, and all five match.
+- Wii and DS sales: 40 games from Wikipedia's lists of best-selling Wii and DS games, which use Nintendo's own figures. Both consoles are long discontinued, so the numbers won't move. Games with only a rounded estimate were left out.
+- Not added yet: video game story lengths. The only consistent source, HowLongToBeat, publishes player averages that shift a little as people log games.
 
 **What was checked against a source (6 December 2026).**
 Every deck added in this round has now been checked.
@@ -124,9 +136,9 @@ Every deck added in this round has now been checked.
 
 **Notes on specific decks.** The sugar deck uses Action on Sugar's survey of UK sharing bags (December 2017 to January 2018), because no single source gives per-bar figures for enough bars. The bag size is in each card's name, which turns it into a good estimation puzzle. Flight distances are worked out from airport coordinates in OurAirports' open data, so they're as-the-crow-flies, not flight paths. Song lengths are album versions unless the card says otherwise.
 
-**Keep it fresh:** box office changes while films are in cinemas, so refresh that deck monthly. Population updates once a year when the World Bank publishes. After any data change, run `python3 tools/build_decks.py`, then `node tools/test_engine.js`, then `python3 tools/build.py`. Any change to the decks reshuffles the days from launch day onwards, including today's glasses, so deploy just after midnight, Malaysia time, when the fewest people are mid-game. Players can't see past days, so nothing visible breaks.
+**Keep it fresh:** box office changes while films are in cinemas, so refresh that deck monthly. Population updates once a year when the World Bank publishes. After any data change, run `python3 tools/build_decks.py`, then `node tools/test_engine.js`, then `python3 tools/build.py`. Before changing anything, run `node tools/record_days.js` so every day that has begun is on record. A new deck with a `from` day leaves every earlier day alone. Correcting a number in an existing deck changes that deck's glasses from launch onwards, so the engine test will flag the recorded days that used it: check that only that deck moved, delete those days from `tools/played_days.json`, record again, and deploy just after midnight Malaysia time, when the fewest people are mid-game.
 
-**Adding a deck:** copy one of the entries in `tools/decks_extra.py`. Give it an id, a short name, a shelf (`sport`, `history` or `wild`), a title with `{T}` where the target goes, a unit, and at least 28 items (40 or more is better: the more cards, the longer each one rests) as `name | value | short fact`, all measured the same way and from one source. Keep names under about 36 characters and put dates and details in the fact. Set `exact=True` if the values are small whole numbers. Then run the engine test.
+**Adding a deck:** copy one of the entries in `tools/decks_extra.py`. Give it an id, a short name, a shelf (`sport`, `history`, `pop` or `world`), a `from` day that hasn't begun anywhere yet (the first places to start a new day are on UTC+14, 14 hours ahead of London), a title with `{T}` where the target goes, a unit, and at least 28 items (40 or more is better: the more cards, the longer each one rests) as `name | value | short fact`, all measured the same way and from one source. Keep names under about 36 characters and put dates and details in the fact. Set `exact=True` if the values are small whole numbers. Then run the engine test.
 
 ## Making money
 

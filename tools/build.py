@@ -148,7 +148,9 @@ def main():
         url = "https://" + url
     out = ROOT / "dist" / "artifact" / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page("", "Brim: daily number game"))
+    # The preview copy counts days from the same launch date as the site, so both show the same Brim number.
+    y, m, d = (int(x) for x in cfg.get("launchDate", "2026-12-05").split("-"))
+    out.write_text(page(f"<script>window.BRIM_CONFIG={json.dumps({'epoch': [y, m - 1, d]})};</script>", "Brim: daily number game"))
     SITE.mkdir(parents=True, exist_ok=True)
     (SITE / "index.html").write_text(page(site_head(cfg, url), "Brim: a daily game of real numbers"))
     (SITE / "privacy.html").write_text(privacy(cfg))

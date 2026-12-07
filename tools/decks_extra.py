@@ -1,5 +1,5 @@
 """More decks: history (journeys, painting sizes, ships, great builds), sport (cricket, golf,
-a merged trophy cabinet) and wildcards (TV, songs, Monopoly, game pieces, nature's numbers).
+a merged trophy cabinet) pop culture (TV, songs, Monopoly, game pieces) and the wider world (nature's numbers).
 
 Same rules as decks_more.py: only figures that can't quietly change. Dates are turned into
 day counts here with Python, so nothing is worked out by hand.
@@ -448,7 +448,7 @@ Y. E. Yang | 1 | Beat Tiger Woods for the 2009 PGA
 
 TROPHIES = [[n, v, f or "European Cups"] for n, v, f in UCL] + [[n, v, f or "Super Bowls"] for n, v, f in SUPER_BOWLS]
 
-# ---------------------------------------------------------------------------- wildcards
+# ---------------------------------------------------------------------------- pop culture and the wider world
 TV = rows("""
 Naruto Shippuden | 500 |
 Dragon Ball Z | 291 |
@@ -678,14 +678,14 @@ def decks():
              source="Men's and women's major championships won, current tour players left out (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_men%27s_major_championships_winning_golfers", items=GOLF),
         dict(id="trophies", name="Trophy cabinet", shelf="sport", title="Win {T} European Cups and Super Bowls", sfx="titles", dp=0, exact=True,
              source="European Cups by club through 2026 and Super Bowls by team through Super Bowl LX (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_European_Cup_and_UEFA_Champions_League_finals", items=TROPHIES),
-        dict(id="tv", name="TV episodes", shelf="wild", title="Binge {T} episodes", sfx="episodes", dp=0, exact=True,
+        dict(id="tv", name="TV episodes", shelf="pop", title="Binge {T} episodes", sfx="episodes", dp=0, exact=True,
              source="Episodes in each finished series (Wikipedia, Wikidata)", url="https://en.wikipedia.org/wiki/Lists_of_television_series", items=TV),
-        dict(id="songs", name="Song lengths", shelf="wild", title="Play {T} minutes of famous songs", fmt="min",
+        dict(id="songs", name="Song lengths", shelf="pop", title="Play {T} minutes of famous songs", fmt="min",
              source="Running time of each recording as its Wikipedia article gives it, album versions unless noted", url="https://en.wikipedia.org/wiki/Bohemian_Rhapsody", items=SONGS),
-        dict(id="monopoly", name="Monopoly", shelf="wild", title="Buy {T} of Monopoly property", pre="£", dp=0, exact=True,
+        dict(id="monopoly", name="Monopoly", shelf="pop", title="Buy {T} of Monopoly property", pre="£", dp=0, exact=True,
              source="Prices on the classic London Monopoly board", url="https://en.wikipedia.org/wiki/Monopoly_(game)", items=MONOPOLY),
-        dict(id="games", name="Game pieces", shelf="wild", title="Count {T} from famous games", dp=0, exact=True,
+        dict(id="games", name="Game pieces", shelf="pop", title="Count {T} from famous games", dp=0, exact=True,
              source="Standard sets and boards (rulebooks and Wikipedia)", url="https://en.wikipedia.org/wiki/Board_game", items=GAMES),
-        dict(id="nature", name="Nature's numbers", shelf="wild", title="Count {T} in nature's numbers", dp=0, exact=True,
+        dict(id="nature", name="Nature's numbers", shelf="world", title="Count {T} in nature's numbers", dp=0, exact=True,
              source="Standard figures from biology references (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_organisms_by_chromosome_count", items=NATURE),
     ]

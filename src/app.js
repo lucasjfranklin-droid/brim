@@ -8,7 +8,7 @@
   DECKS.forEach((d) => (DECK[d.id] = d));
 
   // ---------------------------------------------------------------- config
-  const CONFIG = Object.assign({ epoch: [2026, 11, 5], plusUrl: "", plusText: "", shareUrl: "" }, window.BRIM_CONFIG || {});
+  const CONFIG = Object.assign({ epoch: [2026, 11, 6], plusUrl: "", plusText: "", shareUrl: "" }, window.BRIM_CONFIG || {});
   const EPOCH = new Date(CONFIG.epoch[0], CONFIG.epoch[1], CONFIG.epoch[2]);
   const HOST = location.hostname || "";
   const LOCAL = !HOST || location.protocol === "file:" || /claude|anthropic|localhost|127\.0\.0\.1/.test(HOST);

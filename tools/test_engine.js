@@ -1,14 +1,25 @@
-// Checks Brim's daily glasses: fair puzzles, three shelves a day, and no repeats.
+// Checks Brim's daily glasses: days already played never change, fair puzzles, the right
+// shelves each day, and no repeats.
 //   node tools/test_engine.js
 const { execFileSync } = require('child_process');
 const E = require('../src/engine.js');
 const decks = require('../data/decks.json').decks;
 const byId = Object.fromEntries(decks.map(d => [d.id, d]));
-const shelfOf = d => d.shelf || 'wild';
+const shelfOf = d => d.shelf;
 const shelfSize = sh => decks.filter(d => shelfOf(d) === sh).length;
 const TURNS = 300;
 let problems = 0;
 const fail = (...a) => { problems++; if (problems < 25) console.log('PROBLEM', ...a); };
+
+// 0. Days already played are dealt exactly as they were: same decks, rims and cards, same order.
+const played = require('./played_days.json').days;
+for (const p of played) {
+  const now = E.dayPlan(decks, p.day).map(g => ({ deck: g.deck, target: g.target, cards: g.cards }));
+  if (JSON.stringify(now) !== JSON.stringify(p.glasses)) fail('played day changed', p.day, JSON.stringify(now));
+}
+console.log(`Days already played (1 to ${played.length}): ${problems ? 'CHANGED' : 'unchanged'}`);
+// The third glass: pop culture on even days and the wider world on odd days, from the split on.
+const thirdShelf = day => (day < E.SPLIT ? shelfOf(byId[E.THIRD_BEFORE_SPLIT[day - 1]]) : E.thirdShelf(day));
 
 // 1. Every deck, 300 turns in a row (years of play): fair glasses and long rests between cards.
 const table = {};
@@ -38,7 +49,8 @@ let worst = { days: Infinity }, repeats = 0, maxShared = 0, unfairDays = 0;
 for (let day = 1; day <= 3650; day++) {
   const plan = E.dayPlan(decks, day);
   const shelves = plan.map(g => shelfOf(byId[g.deck])).sort().join(',');
-  if (shelves !== 'history,sport,wild') fail('shelves', day, shelves);
+  const want = ['sport', 'history', thirdShelf(day)].sort().join(',');
+  if (shelves !== want) fail('shelves', day, shelves, 'expected', want);
   for (const g of plan) {
     const key = g.deck + ':' + g.cards.slice().sort((a, b) => a - b).join(',');
     if (hands.has(key)) { repeats++; fail('hand dealt twice', key); }
@@ -78,5 +90,5 @@ for (const day of [1, 365, 1461, 3650]) {
   const ms = execFileSync(process.execPath, ['-e', `const E=require(${JSON.stringify(require.resolve('../src/engine.js'))}),D=require(${JSON.stringify(require.resolve('../data/decks.json'))}).decks;const t=Date.now();E.dayPlan(D,${day});console.log(Date.now()-t)`]).toString().trim();
   console.log(`Day ${day}: worked out from scratch in ${ms} ms`);
 }
-console.log(`Decks: ${decks.length} (wild ${shelfSize('wild')}, sport ${shelfSize('sport')}, history ${shelfSize('history')})`);
+console.log(`Decks: ${decks.length} (${E.SHELVES.map(sh => `${sh} ${shelfSize(sh)}`).join(', ')})`);
 console.log(problems ? `${problems} PROBLEMS` : 'No problems.');

@@ -1,0 +1,8 @@
+{
+ "note": "Glasses already dealt to players. tools/test_engine.js checks the engine still deals exactly these, so a change can never rewrite a day someone has played.",
+ "days": [
+  {"day":1,"glasses":[{"deck":"builds","target":80,"cards":[16,34,17,6,29,39,35,33,36,31,37,32]},{"deck":"monopoly","target":1250,"cards":[0,15,18,17,9,8,27,1,21,6,26,11]},{"deck":"nba","target":45000,"cards":[31,10,26,2,7,0,16,42,27,41,18,38]}]},
+  {"day":2,"glasses":[{"deck":"movies","target":2500000000,"cards":[106,58,19,130,4,80,40,136,48,182,171,192]},{"deck":"speeds","target":900,"cards":[18,20,12,19,15,23,27,22,25,21,24,17]},{"deck":"cricket","target":22500,"cards":[59,32,28,40,22,66,25,7,54,47,4,23]}]},
+  {"day":3,"glasses":[{"deck":"paintings","target":450000000,"cards":[5,31,25,2,38,9,8,22,18,32,20,3]},{"deck":"wcgoals","target":20,"cards":[37,7,42,51,39,1,33,19,17,50,35,4]},{"deck":"tv","target":175,"cards":[36,30,37,38,32,27,34,33,26,28,29,31]}]}
+ ]
+}

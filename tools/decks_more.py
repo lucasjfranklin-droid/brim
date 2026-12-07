@@ -1,6 +1,6 @@
-"""The sport, history and wildcard decks added in December 2026.
+"""The sport, history, pop culture and wider-world decks added in December 2026.
 
-Every deck: id, name (short label), shelf (sport / history / wild), title (with {T} for the
+Every deck: id, name (short label), shelf (sport / history / pop / world), title (with {T} for the
 target), sfx (unit after numbers), dp (decimals: number or "auto"), exact (True for small whole
 numbers, so a perfect fill is possible), source, url, items as [name, value, short fact].
 
@@ -647,7 +647,7 @@ Yang Liwei | 0.891 | China's first astronaut
 Yuri Gagarin | 0.075 | The first human in space: 108 minutes
 """)
 
-# ---------------------------------------------------------------------------- wildcard
+# ---------------------------------------------------------------------------- pop culture and the wider world
 NOBEL = rows("""
 Caltech | 20 |
 Howard Hughes Medical Institute | 15 |
@@ -1049,19 +1049,19 @@ def decks():
              source="Prices at public auction, US dollars at the time of sale (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_most_expensive_paintings", items=PAINTINGS),
         dict(id="astronauts", name="Days in space", shelf="history", title="Spend {T} days in space", sfx="days", dp="auto",
              source="Total time in space per astronaut, retired and historic flyers (Wikipedia; mission records)", url="https://en.wikipedia.org/wiki/List_of_spaceflight_records", items=ASTRONAUTS),
-        # wildcard
-        dict(id="nobel", name="Nobel winners", shelf="wild", title="Collect {T} Nobel Prize winners", sfx="winners", dp=0, exact=True,
+        # pop culture and the wider world
+        dict(id="nobel", name="Nobel winners", shelf="world", title="Collect {T} Nobel Prize winners", sfx="winners", dp=0, exact=True,
              source="Laureates by where they worked when they won, 1901 to 2026 (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_Nobel_laureates_by_university_affiliation", items=NOBEL),
-        dict(id="islands", name="Islands", shelf="wild", title="Stitch together {T} km² of islands", sfx="km²", dp=0,
+        dict(id="islands", name="Islands", shelf="world", title="Stitch together {T} km² of islands", sfx="km²", dp=0,
              source="Island areas from Wikipedia's list of islands by area", url="https://en.wikipedia.org/wiki/List_of_islands_by_area", items=ISLANDS),
-        dict(id="lakes", name="Deep lakes", shelf="wild", title="Dive {T} m down the deepest lakes", sfx="m", dp="auto",
+        dict(id="lakes", name="Deep lakes", shelf="world", title="Dive {T} m down the deepest lakes", sfx="m", dp="auto",
              source="Maximum depth (Wikipedia list of lakes by depth)", url="https://en.wikipedia.org/wiki/List_of_lakes_by_depth", items=LAKES),
-        dict(id="oscars", name="Oscars", shelf="wild", title="Win {T} Oscars", sfx="Oscars", dp=0, exact=True,
+        dict(id="oscars", name="Oscars", shelf="pop", title="Win {T} Oscars", sfx="Oscars", dp=0, exact=True,
              source="Competitive Academy Awards won (Wikipedia)", url="https://en.wikipedia.org/wiki/List_of_Academy_Award%E2%80%93winning_films", items=OSCARS),
-        dict(id="metals", name="A litre of each", shelf="wild", title="Fill a bucket to {T} kg, one litre at a time", sfx="kg", dp=2,
+        dict(id="metals", name="A litre of each", shelf="world", title="Fill a bucket to {T} kg, one litre at a time", sfx="kg", dp=2,
              source="Density near room temperature, so a litre's weight in kg (Wikipedia densities of the elements)", url="https://en.wikipedia.org/wiki/Densities_of_the_elements_(data_page)", items=METALS),
-        dict(id="flights", name="Flights", shelf="wild", title="Fly {T} km in straight lines", sfx="km", dp="auto",
+        dict(id="flights", name="Flights", shelf="world", title="Fly {T} km in straight lines", sfx="km", dp="auto",
              source="Great-circle distance between the airports, from OurAirports coordinates", url="https://ourairports.com/data/", items=flights()),
-        dict(id="sugar", name="Sugar", shelf="wild", title="Pour in {T} g of sugar, one sharing bag at a time", sfx="g", dp=1,
+        dict(id="sugar", name="Sugar", shelf="world", title="Pour in {T} g of sugar, one sharing bag at a time", sfx="g", dp=1,
              source="Sugar per pack, Action on Sugar survey of UK sharing bags, Dec 2017 to Jan 2018", url="https://www.actiononsugar.org/media/actiononsugar/news-centre/press-releases-/2018/Confectionary-Sharing-bags.pdf", items=SUGAR),
     ]
