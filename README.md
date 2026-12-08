@@ -9,7 +9,7 @@ It's a single static page: no server, no database and no accounts. Results live 
 ```
 src/index.html        the page: layout, styles, dialogs (placeholders get filled at build time)
 src/engine.js         daily glass generator, best-mix solver, number formatting
-src/app.js            the game: liquid animation, cards, scoring, the end-of-day tab, sharing, sound
+src/app.js            the game: liquid animation, cards, scoring, the toast for a best-possible pour, the end-of-day tab, sharing, sound
 data/decks.json       the 43 decks of real numbers (built by tools/build_decks.py)
 data/airports.json    airport coordinates for the flight-distance deck
 tools/build_decks.py  rebuilds decks.json from the raw data
@@ -156,7 +156,7 @@ Be honest with yourself about the order: money follows people who come back ever
 The most clippable moment is the spill: the glug rising in pitch, then the overflow and the "Spilled!" stamp. The second is the near miss at 99.6%.
 
 - **"Can you fill it?" posts.** Show the target and the twelve cards, pause, ask for guesses in the comments, then pour. Comments are what push a video.
-- **Screen recordings with sound on.** The rising glug is the hook. Keep them under 20 seconds.
+- **Screen recordings with sound on.** The rising glug is the hook, and the toast when someone finds the best mix (a hand lifts the glass, two more clink it) is the payoff. Keep them under 20 seconds.
 - **Friends vs one glass.** Film your group arguing over which country to pour next.
 - **Surprising cards.** "Saturn's rings are wider than the planet", "Merdeka 118 is the second-tallest building in the world". Facts get shared.
 - **Same time every day.** Post today's hardest glass at a fixed time with the link in your bio.

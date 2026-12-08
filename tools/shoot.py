@@ -55,6 +55,8 @@ with sync_playwright() as p:
         card(j); page.wait_for_timeout(1000)
     shot("glass1-full")
     page.click("#act"); page.wait_for_timeout(1300)
+    shot("glass1-cheers")  # the best mix gets a toast; wait for it to finish
+    page.wait_for_selector(".cheers", state="detached", timeout=6000)
     shot("glass1-served")
     page.click("#act"); page.wait_for_timeout(1400)
     shot("glass2")

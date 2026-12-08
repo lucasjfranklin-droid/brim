@@ -97,7 +97,8 @@
   function verdictOf(g, st) {
     if (st.sp) return { text: "Spilled!", cls: "sp" };
     const f = total(g, st) / g.target;
-    return f >= 0.995 ? { text: "To the brim!", cls: "brim" } : { text: E.verdict(f), cls: "ok" };
+    if (f >= 0.995) return { text: "To the brim!", cls: "brim" };
+    return bestFound(g, st) ? { text: "Best possible!", cls: "brim" } : { text: E.verdict(f), cls: "ok" };
   }
 
   // ---------------------------------------------------------------- sound
@@ -155,6 +156,16 @@
         const t = a.currentTime;
         [[2637, 0.2, 0.9], [3951, 0.1, 0.7], [5588, 0.05, 0.45]].forEach(([f, p, d]) => osc("sine", f, t, 0.003, p, d));
         noise(t, 0.05, "highpass", 5200, 0.7, 0.09);
+      },
+      // Three glasses touching, a hair apart, then the chime.
+      cheers() {
+        const a = A(); if (!a) return;
+        const t = a.currentTime;
+        [[0, 1], [0.05, 1.19], [0.11, 0.89]].forEach(([dt, k]) => {
+          [[2637, 0.17, 0.85], [3951, 0.08, 0.6], [5588, 0.04, 0.4]].forEach(([f, p, d]) => osc("sine", f * k, t + dt, 0.003, p, d));
+          noise(t + dt, 0.05, "highpass", 5200, 0.7, 0.07);
+        });
+        [1047, 1319, 1568, 2093].forEach((f, i) => osc("triangle", f, t + 0.3 + i * 0.085, 0.005, 0.12, 0.55));
       },
       chime() {
         const a = A(); if (!a) return;
@@ -439,6 +450,144 @@
     };
   })();
 
+  // ---------------------------------------------------------------- cheers
+  // The best mix the cards allow gets a toast: a hand comes up and lifts your glass off the counter,
+  // and two more glasses swing in from the sides to clink it. Tap or press a key to skip it.
+  const Cheers = (() => {
+    const R = (n) => Math.round(n * 10) / 10;
+    // Where each glass's base ends up, in the scene's 360 x 520 units, when the three rims touch.
+    const YOU = [180, 270], LEFT = [40.2, 252.7], RIGHT = [319.8, 252.7];
+    const CLINK = 1110, CLOSE = 2750;
+    let el = null, timers = [], onKey = null, onHide = null;
+    const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const make = (tag, attrs) => {
+      const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      return n;
+    };
+    // A full glass with its base centre at 0,0, 140 tall, held by a hand that reaches in from the right.
+    function held(drink, surface, sleeve) {
+      const lq = -131, w = R(36 + 14 * (-lq / 140) - 3);
+      const bubbles = [[-20, -60, 2.6], [9, -96, 2], [23, -40, 3], [-6, -114, 1.8], [-27, -96, 1.5], [14, -70, 1.7]]
+        .map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${surface}" opacity=".8"/>`).join("");
+      const fingers = [[-8, -47, 58, 12], [-18, -60, 70, 13], [-22, -73, 74, 13], [-14, -86, 66, 13]]
+        .map(([x, y, fw, fh]) => `<rect class="ch-skin" x="${x}" y="${y}" width="${fw}" height="${fh}" rx="${fh / 2}"/>`).join("");
+      return `<path class="ch-gb" d="M-50 -140 L-36 -4 Q0 5 36 -4 L50 -140 Z"/>` +
+        `<path style="fill:${drink}" d="M${-w} ${lq} L${w} ${lq} L33 -9 Q0 -1 -33 -9 Z"/>` +
+        `<ellipse cx="0" cy="${lq}" rx="${w}" ry="3.6" style="fill:${surface}"/>${bubbles}` +
+        `<path class="ch-base" d="M-36.8 -17 Q0 -9 36.8 -17 L36 -4 Q0 5 -36 -4 Z"/><path class="ch-hi" d="M-39 -122 L-30 -34"/>` +
+        `<path class="ch-e" d="M-50 -140 L-36 -4 Q0 5 36 -4 L50 -140"/><ellipse class="ch-e" cx="0" cy="-140" rx="50" ry="4.5"/>` +
+        `<g class="ch-hand"><path class="ch-skin" d="M34 -44 L68 -44 L112 260 L74 260 Z"/>` +
+        `<path class="ch-sl" style="fill:${sleeve}" d="M29 32 L85 22 L150 640 L80 640 Z"/>` +
+        `<rect class="ch-skin" x="28" y="-96" width="44" height="74" rx="19"/>${fingers}</g>`;
+    }
+    function scene(f) {
+      const ray = (i) => {
+        const a0 = (i / 14) * 2 * Math.PI, a1 = a0 + 0.19, X = (a) => R(180 + 1500 * Math.cos(a)), Y = (a) => R(140 + 1500 * Math.sin(a));
+        return `M180 140L${X(a0)} ${Y(a0)}L${X(a1)} ${Y(a1)}Z`;
+      };
+      const stars = [[52, 66, 16], [308, 50, 20], [24, 200, 11], [336, 206, 13], [98, 8, 10], [272, 112, 12]]
+        .map(([x, y, r]) => `<g transform="translate(${x} ${y}) scale(${r})"><path class="ch-star" d="M0 -1Q0 0 1 0Q0 0 0 1Q0 0 -1 0Q0 0 0 -1Z"/></g>`).join("");
+      const at = (p) => `transform-origin:${p[0]}px ${p[1]}px`;
+      return `<svg viewBox="0 0 360 520" preserveAspectRatio="xMidYMax meet">
+        <path class="ch-ray ch-rays" style="transform-origin:180px 140px" d="${Array.from({ length: 14 }, (_, i) => ray(i)).join("")}"/>
+        <rect class="ch-bar" x="-2000" y="430" width="4360" height="2000"/><rect class="ch-bar-top" x="-2000" y="430" width="4360" height="7"/>
+        <g class="ch-mv-a" style="${at(LEFT)}"><g transform="translate(${LEFT[0]} ${LEFT[1]}) rotate(18) scale(-1 1)">${held("#4BE3A3", "#C6F6DE", "#EE3524")}</g></g>
+        <g class="ch-mv-b" style="${at(RIGHT)}"><g transform="translate(${RIGHT[0]} ${RIGHT[1]}) rotate(-18)">${held("#FF8A7D", "#FFD3CC", "#2F6FED")}</g></g>
+        <g class="ch-mv-you" style="${at(YOU)}"><g transform="translate(${YOU[0]} ${YOU[1]})">${held("var(--liq)", "var(--liq-top)", "var(--counter-top)")}</g></g>
+        <g class="ch-fx"></g>
+        <text class="ch-sub" x="180" y="488" text-anchor="middle">${f >= 0.9995 ? "Exactly to the brim" : "The best these cards can do"}</text>
+        <g transform="translate(180 62) rotate(-6)"><g class="ch-lab">
+          <rect class="ch-lab-sh" x="-112" y="-31" width="224" height="70" rx="22"/>
+          <rect class="ch-lab-bg" x="-112" y="-37" width="224" height="70" rx="22"/>
+          <text x="0" y="13" text-anchor="middle">Cheers!</text></g></g>
+        ${stars}
+      </svg>`;
+    }
+    // The moment the rims touch: a jolt, a clink, spray from the glasses and lines where they meet.
+    function clink() {
+      const n = el;
+      if (!n) return;
+      Sound.cheers(); buzz([18, 50, 28]);
+      [[".ch-mv-you", "translateY(-4px) rotate(1.5deg)"], [".ch-mv-a", "translate(-9px, 2px) rotate(-4deg)"], [".ch-mv-b", "translate(9px, 2px) rotate(4deg)"]]
+        .forEach(([s, t]) => n.querySelector(s).animate([{ transform: "none" }, { transform: t, offset: 0.35 }, { transform: "none" }], { duration: 380, easing: "ease-out" }));
+      const fx = n.querySelector(".ch-fx");
+      for (const [cx, cy, a0, a1] of [[131, 135, -172, -78], [229, 135, -102, -8]]) {
+        for (let i = 0; i < 4; i++) {
+          const a = (a0 + (a1 - a0) * i / 3) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+          const line = make("path", { class: "ch-burst", d: `M${R(cx + c * 15)} ${R(cy + s * 15)}L${R(cx + c * 31)} ${R(cy + s * 31)}` });
+          fx.appendChild(line);
+          line.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translate(${R(c * 16)}px, ${R(s * 16)}px)` }], { duration: 440, easing: "ease-out", fill: "forwards" });
+        }
+      }
+      [["#4BE3A3", 131, 135, -1], ["var(--liq)", 180, 131, 0], ["#FF8A7D", 229, 135, 1]].forEach(([fill, x0, y0, side]) => {
+        for (let i = 0; i < 7; i++) {
+          const drop = make("circle", { cx: x0, cy: y0, r: R(2.8 + Math.random() * 3.2) });
+          drop.style.fill = fill;
+          fx.appendChild(drop);
+          const vx = (Math.random() - 0.5) * 150 + side * 50, vy = -(120 + Math.random() * 150), g = 440;
+          drop.animate([0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => ({ offset: t, opacity: t < 0.7 ? 1 : (1 - t) / 0.3,
+            transform: `translate(${R(vx * t)}px, ${R(vy * t + g * t * t / 2)}px)` })), { duration: 780, fill: "forwards" });
+        }
+      });
+    }
+    function play(f) {
+      close(true);
+      const n = document.createElement("div");
+      n.className = "cheers";
+      n.setAttribute("aria-hidden", "true");
+      n.innerHTML = scene(f);
+      document.body.appendChild(n);
+      el = n;
+      n.addEventListener("click", () => close());
+      onKey = (e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); e.stopPropagation(); } close(); };
+      onHide = () => { if (document.hidden) close(true); };
+      document.addEventListener("keydown", onKey, true);
+      document.addEventListener("visibilitychange", onHide);
+      if (!motionOK() || !n.animate) {  // a still picture of the toast, with no movement
+        Sound.cheers(); buzz([18, 50, 28]);
+        later(() => close(), 2200);
+        return;
+      }
+      const go = (s, frames, ms, o) => { const x = n.querySelector(s); if (x) x.animate(frames, Object.assign({ duration: ms, fill: "both" }, o)); };
+      n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+      // Your hand comes up from below and takes hold of the glass on the counter...
+      go(".ch-mv-you .ch-hand", [{ transform: "translateY(270px)", easing: "cubic-bezier(.2,.75,.3,1)" },
+        { transform: "translateY(-5px)", offset: 0.82 }, { transform: "none" }], 520, { delay: 120 });
+      // ...lifts it, and the other two swing in to meet it.
+      go(".ch-mv-you", [{ transform: "translateY(160px)" }, { transform: "translateY(160px)", offset: 0.54 },
+        { transform: "translateY(166px)", offset: 0.6, easing: "cubic-bezier(.25,.9,.35,1)" },
+        { transform: "translateY(-8px) rotate(-2deg)", offset: 0.92 }, { transform: "none" }], CLINK);
+      for (const [s, k] of [[".ch-mv-a", -1], [".ch-mv-b", 1]]) {
+        go(s, [{ transform: `translate(${250 * k}px, 90px) rotate(${10 * k}deg)` },
+          { transform: `translate(${250 * k}px, 90px) rotate(${10 * k}deg)`, offset: 0.36, easing: "cubic-bezier(.2,.8,.3,1)" },
+          { transform: `translate(${26 * k}px, 4px) rotate(${6 * k}deg)`, offset: 0.8, easing: "cubic-bezier(.6,0,.9,.5)" },
+          { transform: "none" }], CLINK);
+      }
+      // After the clink: light behind the glasses, the sign, the sparkles and a line on the counter.
+      go(".ch-rays", [{ opacity: 0, transform: "rotate(-10deg)" }, { opacity: 1, transform: "rotate(0deg)", offset: 0.14 },
+        { opacity: 1, transform: "rotate(16deg)" }], 1900, { delay: CLINK - 40, easing: "linear" });
+      go(".ch-lab", [{ opacity: 0, transform: "scale(2)" }, { opacity: 1, transform: "none" }], 460, { delay: CLINK + 60, easing: "cubic-bezier(.2,1.6,.4,1)" });
+      go(".ch-sub", [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 360, { delay: CLINK + 260, easing: "ease-out" });
+      n.querySelectorAll(".ch-star").forEach((s, i) => s.animate([{ transform: "scale(0)" }, { transform: "scale(1)", offset: 0.4 }, { transform: "scale(0)" }],
+        { duration: 900, delay: CLINK + 80 + i * 110, fill: "both", easing: "ease-out" }));
+      later(clink, CLINK);
+      later(() => close(), CLOSE);
+    }
+    function close(now) {
+      if (!el) return;
+      const n = el;
+      el = null;
+      timers.forEach(clearTimeout); timers = [];
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("visibilitychange", onHide);
+      if (now || !n.animate) { n.remove(); return; }
+      n.style.pointerEvents = "none";
+      n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: motionOK() ? 260 : 120, easing: "ease-in", fill: "forwards" }).onfinish = () => n.remove();
+    }
+    return { play, close };
+  })();
+
   // ---------------------------------------------------------------- game screen
   function fitTot() {
     const el = $("#tot");
@@ -604,12 +753,13 @@
     if (busy || st.sv || !st.p.length) return;
     st.sv = true;
     if (!PR) save();
-    const f = total(g, st) / g.target;
+    const f = total(g, st) / g.target, best = bestFound(g, st);
     Sound.clink(); buzz(20);
-    if (f >= 0.995) { setTimeout(() => Sound.chime(), 150); buzz([20, 60, 20]); }
+    if (f >= 0.995 && !best) { setTimeout(() => Sound.chime(), 150); buzz([20, 60, 20]); }
     Liquid.serve(f >= 0.995);
     jolt("hop");
     reveal(true);
+    if (best) Cheers.play(f);
   }
   function reveal(animate) {
     const g = G(), st = GS(), v = verdictOf(g, st);
