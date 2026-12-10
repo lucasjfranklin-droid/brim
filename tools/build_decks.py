@@ -458,8 +458,12 @@ def main():
          "source": "Summer Olympic gold medals through Paris 2024 (Wikipedia all-time medal table)", "url": "https://en.wikipedia.org/wiki/All-time_Olympic_Games_medal_table",
          "items": tri(GOLDS)},
     ]
-    import decks_more, decks_extra, decks_pop
+    import decks_more, decks_extra, decks_pop, standoff
     decks += decks_more.decks() + decks_extra.decks() + decks_pop.decks()
+    # The trivia standoff's question for each deck: (which is the most?, which is the least?).
+    for d in decks:
+        assert d["id"] in standoff.ASK, ("no standoff question for deck", d["id"])
+        d["ask"] = list(standoff.ASK[d["id"]])
     for d in decks:
         assert len(d["items"]) >= 28, (d["id"], len(d["items"]))
         assert len({i[0] for i in d["items"]}) == len(d["items"]), ("duplicate names", d["id"])

@@ -9,13 +9,14 @@ It's a single static page: no server, no database and no accounts. Results live 
 ```
 src/index.html        the page: layout, styles, dialogs (placeholders get filled at build time)
 src/engine.js         daily glass generator, best-mix solver, number formatting
-src/app.js            the game: liquid animation, cards, scoring, the toast for a best-possible pour, the end-of-day tab, sharing, sound
+src/app.js            the game: liquid animation, cards, scoring, the toast for a best-possible pour, the trivia standoff, the end-of-day tab, sharing, sound
 data/decks.json       the 43 decks of real numbers (built by tools/build_decks.py)
 data/airports.json    airport coordinates for the flight-distance deck
 tools/build_decks.py  rebuilds decks.json from the raw data
 tools/decks_more.py   sport, history, pop culture and wider-world decks, with sources
 tools/decks_extra.py  more decks: journeys, ships, famous lives, speed records, cricket, golf, TV, songs, Monopoly...
 tools/decks_pop.py    pop culture: F-words in films, weeks at No. 1, Pokémon weights, Wii and DS sales
+tools/standoff.py     each deck's standoff questions ("Which Pokémon is the heaviest?")
 tools/build.py        inlines everything into dist/site/index.html (and dist/artifact/)
 tools/make_assets.py  icons, social image, manifest, privacy page, 404, headers
 tools/test_engine.js  checks days already played never change, then plays ten years of days: every glass fair, nothing repeated
@@ -69,7 +70,7 @@ Gives a cleaner free address (`brim.pages.dev`) and built-in visit counting, but
 | `host` | Who hosts the site, named on the privacy page (`GitHub Pages`, `Cloudflare`, `Netlify`). |
 | `launchDate` | The day that counts as Brim No. 1. **Set this to your launch day** so the first public game is No. 1. Changing it later changes every day's glasses, so set it once. |
 | `contactEmail` | Shown on the privacy page. Add one before launch. |
-| `posthogKey`, `posthogHost` | PostHog project token and host for anonymous, cookieless play statistics (glasses served, days finished, results shared, next-day returns). Leave `posthogKey` empty to turn analytics off. Cookieless tracking must stay switched on in the PostHog project (**Settings → Project → Web analytics**), or PostHog throws the events away. |
+| `posthogKey`, `posthogHost` | PostHog project token and host for anonymous, cookieless play statistics (glasses served, days finished, results shared, standoffs, next-day returns). Leave `posthogKey` empty to turn analytics off. Cookieless tracking must stay switched on in the PostHog project (**Settings → Project → Web analytics**), or PostHog throws the events away. |
 | `analytics` | Set to `true` once Cloudflare Web Analytics is on, so the privacy page mentions it. |
 | `plusUrl`, `plusText` | When you start selling Brim+ (see below), the "Still thirsty?" box links here. Leave empty until then. |
 | `shareUrl` | Only if the share text should show a different address from the page's own. |
@@ -100,6 +101,18 @@ Every player gets the same three glasses for the same Brim number, generated in 
 **What still recurs.** Facts do come back: the smallest decks (about 30 cards) bring a card back roughly once a month, and the biggest (populations, box office) about once a year. Always in a new mix with a new target, but a regular player will meet Mozart again. More cards per deck stretches that out.
 
 Scoring: a glass scores its fill percentage, a spill scores 0, and the day is the average of the three.
+
+## The trivia standoff
+
+Once a glass is 70% full or more, a **Standoff** button appears under Serve. It's optional, works on any of the three glasses, and can be used more than once a day.
+
+- A shot glass hangs from the ceiling on a rope, tagged with what the glass still needs (+16.7%). The page turns into a western town at sunset (dusk in dark mode) with an original whistled tune.
+- One question, four options, 23 seconds. **Right:** the revolver cuts the rope, the shot drops into the glass, the glass is served at 100% and the toast plays with the shot inside. **Wrong, or out of time:** the gun swings onto your own glass, a shard flies at the screen, and it fades to black: "Goodnight, cowboy."
+- **A lost standoff ends the day.** Every glass scores zero, glasses not yet poured are marked "Never poured", and the share reads `0.0% 💀` with "Goodnight, cowboy." Closing or reloading the page during a standoff counts as losing, so it can't be dodged.
+- In a practice glass, a loss only costs that glass.
+- A won glass scores 100%, but it isn't counted as a brim in your stats, and the share marks it 🤠 instead of ✨.
+- **Where the questions come from:** `tools/standoff.py` gives every deck a "most" and a "least" question, and the engine picks four cards from that glass's deck that aren't on the table, with a clear winner (at least 5% ahead of the runner-up). Everyone gets the same question for the same glass. The engine test checks ten years of them.
+- With reduced motion turned on, the same moments show as still frames, with sound.
 
 ## The decks
 
@@ -158,6 +171,7 @@ The most clippable moment is the spill: the glug rising in pitch, then the overf
 - **"Can you fill it?" posts.** Show the target and the twelve cards, pause, ask for guesses in the comments, then pour. Comments are what push a video.
 - **Screen recordings with sound on.** The rising glug is the hook, and the toast when someone finds the best mix (a hand lifts the glass, two more clink it) is the payoff. Keep them under 20 seconds.
 - **Friends vs one glass.** Film your group arguing over which country to pour next.
+- **The standoff.** A 23-second countdown, a revolver, then either a shot dropping into the glass or "Goodnight, cowboy." Post the losses too.
 - **Surprising cards.** "Saturn's rings are wider than the planet", "Merdeka 118 is the second-tallest building in the world". Facts get shared.
 - **Same time every day.** Post today's hardest glass at a fixed time with the link in your bio.
 - The **Share picture** button makes a 1080×1350 image that fits TikTok photo posts and Instagram.

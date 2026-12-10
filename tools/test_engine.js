@@ -91,4 +91,26 @@ for (const day of [1, 365, 1461, 3650]) {
   console.log(`Day ${day}: worked out from scratch in ${ms} ms`);
 }
 console.log(`Decks: ${decks.length} (${E.SHELVES.map(sh => `${sh} ${shelfSize(sh)}`).join(', ')})`);
+// The trivia standoff: a question for every glass, four different things off the table, a clear answer.
+{
+  let asked = 0, mostQ = 0;
+  const seen = new Map();
+  for (let day = 1; day <= 3650; day++) {
+    E.dayPlan(decks, day).forEach((g, i) => {
+      const d = byId[g.deck], q = E.standoffQuestion(d, g.cards, `${day}-${i}-${g.deck}`);
+      if (!q) { fail('no standoff question', day, g.deck); return; }
+      asked++; if (q.most) mostQ++;
+      if (!d.ask || d.ask.length !== 2) fail('deck without standoff wording', d.id);
+      if (q.options.length !== 4 || new Set(q.options).size !== 4) fail('standoff options', day, g.deck, q.options);
+      if (q.options.some((o) => g.cards.includes(o))) fail('standoff shows a card on the table', day, g.deck);
+      const vs = q.options.map((o) => d.items[o][1]), best = vs[q.answer];
+      const others = vs.filter((_, k) => k !== q.answer);
+      if (q.most ? !others.every((v) => best >= v * 1.05) : !others.every((v) => v >= best * 1.05)) fail('standoff answer not clear', day, g.deck, vs);
+      const sig = g.deck + ':' + [...q.options].sort((a, b) => a - b).join(',');
+      seen.set(sig, (seen.get(sig) || 0) + 1);
+    });
+  }
+  const repeats = [...seen.values()].filter((n) => n > 1).length;
+  console.log(`Standoff questions: ${asked} over ten years (${Math.round(mostQ / asked * 100)}% ask for the most); same four options twice: ${repeats}`);
+}
 console.log(problems ? `${problems} PROBLEMS` : 'No problems.');

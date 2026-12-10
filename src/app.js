@@ -49,8 +49,14 @@
   let DAY = 1, PLAN = [], SIG = "", S = null, PR = null, HIST = store.get("hist", {}), busy = false;
   const deckOf = (g) => DECK[g.deck];
   const total = (g, st) => st.p.reduce((a, j) => a + deckOf(g).items[g.cards[j]][1], 0);
-  const fillOf = (g, st) => (st.sp ? 0 : total(g, st) / g.target);
-  const bestFound = (g, st) => !st.sp && st.p.length > 0 && total(g, st) >= g.bestSum * (1 - 1e-9);
+  // A glass won in a trivia standoff counts as full; one lost in a standoff, or never poured, as empty.
+  const fillOf = (g, st) => (st.sp || st.so === "lost" || st.skip ? 0 : st.so === "won" ? 1 : total(g, st) / g.target);
+  // How full a glass looks: a spill overflows, a standoff win is full, a glass shot in a standoff is empty.
+  const shownLevel = (g, st) => (st.sp || st.so === "won" ? 1 : st.so === "lost" || st.skip ? 0 : total(g, st) / g.target);
+  const broken = (st) => !!st.sp || st.so === "lost";
+  const bestFound = (g, st) => !st.sp && !st.so && st.p.length > 0 && total(g, st) >= g.bestSum * (1 - 1e-9);
+  // Today's round ended in a lost standoff: every glass scores zero.
+  const dead = () => !PR && !!S && S.dead != null;
   const G = () => (PR ? PR.glass : PLAN[S.cur]);
   const GS = () => (PR ? PR.st : S.gl[S.cur]);
   const fresh = () => ({ day: DAY, sig: SIG, cur: 0, gl: [0, 1, 2].map(() => ({ p: [], sv: false, sp: false, eye: false })) });
@@ -62,25 +68,46 @@
     SIG = PLAN.map((g) => g.deck + ":" + g.target).join("|");
     let s = hot && hot.S && hot.S.day === DAY ? hot.S : store.get("day:" + DAY, null);
     if (!s || s.sig !== SIG || !Array.isArray(s.gl) || s.gl.length !== 3) s = fresh();
+    let left = -1;
     s.gl.forEach((st, i) => {
       st.p = (Array.isArray(st.p) ? st.p : []).filter((j, k, a) => j >= 0 && j < 12 && a.indexOf(j) === k);
       if (!st.sv && total(PLAN[i], st) > PLAN[i].target) { st.sv = true; st.sp = true; }
+      // Left in the middle of a standoff: that counts as losing it.
+      if (st.duel && !st.so) { st.so = "lost"; st.pick = -2; st.sv = true; s.dead = i; delete st.duel; left = i; }
     });
+    if (s.dead != null) s.gl.forEach((x) => { if (!x.sv) { x.sv = true; x.skip = true; } });
     if (!(s.cur >= 0 && s.cur <= 2)) s.cur = 0;
     const first = s.gl.findIndex((g) => !g.sv);
     if (first >= 0 && s.cur > first) s.cur = first;
     S = s;
-    const done = S.gl.every((g) => g.sv);
-    if (done && !HIST[DAY]) record();
+    if (left >= 0) {   // saved now, so the loss is reported once and never worked out again
+      save();
+      const g = PLAN[left];
+      track("standoff_lost", { mode: "daily", day: DAY, glass: left + 1, deck: g.deck, fill: Math.round(Math.min(1, total(g, S.gl[left]) / g.target) * 1000) / 1000,
+        seconds: null, timed_out: false, left_page: true });
+      dayOver();
+    }
+    if (S.gl.every((g) => g.sv) && !HIST[DAY]) record();
   }
   function dayScore() {
-    const fills = [0, 1, 2].map((i) => fillOf(PLAN[i], S.gl[i]));
+    const fills = [0, 1, 2].map((i) => (dead() ? 0 : fillOf(PLAN[i], S.gl[i])));
     return { fills, score: (fills[0] + fills[1] + fills[2]) / 3 * 100 };
   }
+  // A brim is a glass poured to 99.5% or more. A glass a standoff filled doesn't count.
+  const brimsOf = (fills) => fills.filter((f, i) => f >= 0.995 && !S.gl[i].so).length;
   function record() {
     const { fills, score } = dayScore();
-    HIST[DAY] = { s: Math.round(score * 10) / 10, f: fills.map((f) => Math.round(f * 1000) / 1000), b: fills.filter((f) => f >= 0.995).length, m: [0, 1, 2].filter((i) => bestFound(PLAN[i], S.gl[i])).length };
+    HIST[DAY] = { s: Math.round(score * 10) / 10, f: fills.map((f) => Math.round(f * 1000) / 1000), b: brimsOf(fills), m: [0, 1, 2].filter((i) => bestFound(PLAN[i], S.gl[i])).length,
+      w: S.gl.filter((x) => x.so === "won").length, d: dead() ? 1 : 0 };
     store.set("hist", HIST);
+  }
+  // A lost standoff ends the daily round: record the zero and report it.
+  function dayOver() {
+    const before = Object.keys(HIST).filter((k) => +k !== DAY);
+    record();
+    const s = stats();
+    track("day_finished", { day: DAY, score: 0, brims: 0, spills: S.gl.filter((x) => x.sp).length, best_mixes: 0, standoff_death: true,
+      standoffs_won: S.gl.filter((x) => x.so === "won").length, first_day: !before.length, played_yesterday: !!HIST[DAY - 1], streak: s.streak, days_played: s.played });
   }
   function stats() {
     const days = Object.keys(HIST).map(Number).sort((a, b) => a - b);
@@ -94,7 +121,11 @@
     return { played, avg, brims, streak, best, days };
   }
   const tier = (sc) => (sc >= 99 ? "Top shelf" : sc >= 95 ? "Steady hands" : sc >= 85 ? "Good pour" : sc >= 60 ? "A bit wobbly" : "Mop's in the corner");
+  const tierOf = (sc) => (dead() ? "Goodnight, cowboy" : tier(sc));
   function verdictOf(g, st) {
+    if (st.so === "won") return { text: "Standoff won!", cls: "brim" };
+    if (st.so === "lost") return { text: "Shot!", cls: "sp" };
+    if (st.skip) return { text: "Never poured", cls: "sp" };
     if (st.sp) return { text: "Spilled!", cls: "sp" };
     const f = total(g, st) / g.target;
     if (f >= 0.995) return { text: "To the brim!", cls: "brim" };
@@ -120,18 +151,18 @@
       g.gain.exponentialRampToValueAtTime(peak, t + a);
       g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
     }
-    function osc(type, f, t, a, peak, d, f2) {
+    function osc(type, f, t, a, peak, d, f2, to) {
       const o = ac.createOscillator(), g = ac.createGain();
       o.type = type; o.frequency.setValueAtTime(f, t);
       if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + a + d * 0.7);
-      env(g, t, a, peak, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + a + d + 0.05);
+      env(g, t, a, peak, d); o.connect(g); g.connect(to || out); o.start(t); o.stop(t + a + d + 0.05);
     }
-    function noise(t, d, type, freq, q, peak, f2) {
+    function noise(t, d, type, freq, q, peak, f2, to) {
       if (!nb) { nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const ch = nb.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
       const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
       s.buffer = nb; f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
       if (f2) f.frequency.exponentialRampToValueAtTime(f2, t + d);
-      env(g, t, 0.012, peak, d); s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + d + 0.05);
+      env(g, t, 0.012, peak, d); s.connect(f); f.connect(g); g.connect(to || out); s.start(t); s.stop(t + d + 0.05);
     }
     return {
       // Glugs rise in pitch as the glass fills, like a real glass under a tap.
@@ -167,6 +198,62 @@
         });
         [1047, 1319, 1568, 2093].forEach((f, i) => osc("triangle", f, t + 0.3 + i * 0.085, 0.005, 0.12, 0.55));
       },
+      // ---- the trivia standoff
+      // A galloping western tune with a whistled melody (an original one), for the countdown.
+      // Returns a handle that stops it.
+      western(seconds) {
+        const a = A(); if (!a) return { stop() {} };
+        const mus = a.createGain(); mus.gain.value = 0.9; mus.connect(out);
+        const t0 = a.currentTime + 0.05, beat = 0.6, end = t0 + seconds, hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+        for (let t = t0, i = 0; t < end; t += beat, i++) {   // hooves: a bass note on the beat, clip-clop between
+          osc("triangle", i % 2 ? 82.41 : 110, t, 0.005, 0.24, 0.32, 0, mus);
+          osc("sine", i % 2 ? 164.8 : 220, t, 0.004, 0.06, 0.18, 0, mus);
+          noise(t + beat * 0.5, 0.03, "bandpass", 1900, 6, 0.1, 0, mus);
+          noise(t + beat * 0.75, 0.03, "bandpass", 1350, 6, 0.08, 0, mus);
+        }
+        const w = a.createOscillator(), wg = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
+        w.type = "sine"; lfo.frequency.value = 5.6; lg.gain.value = 8;
+        lfo.connect(lg); lg.connect(w.frequency); wg.gain.value = 0.0001; w.connect(wg); wg.connect(mus);
+        const tune = [[69, 2], [76, 1], [74, 1], [72, 2], [69, 2], [67, 1], [69, 1], [72, 2], [74, 4], [76, 2], [79, 1], [76, 1], [74, 2], [72, 2], [71, 2], [69, 6]];
+        let t = t0 + beat * 4;
+        while (t < end - 1) {
+          for (const [m, b] of tune) {
+            if (t > end - 0.8) break;
+            w.frequency.setTargetAtTime(hz(m), t, 0.03);
+            wg.gain.setTargetAtTime(0.1, t, 0.02);
+            wg.gain.setTargetAtTime(0.0001, t + b * beat * 0.85, 0.05);
+            t += b * beat;
+          }
+          t += beat * 2;
+        }
+        w.start(t0); lfo.start(t0); w.stop(end + 0.4); lfo.stop(end + 0.4);
+        for (let k = 5; k >= 1; k--) if (end - k > t0) osc("square", 2700, end - k, 0.002, 0.05, 0.03, 0, mus);   // a pocket watch, last five seconds
+        return { stop() { try { mus.gain.cancelScheduledValues(a.currentTime); mus.gain.setTargetAtTime(0.0001, a.currentTime, 0.03); setTimeout(() => mus.disconnect(), 400); } catch (e) { /* already gone */ } } };
+      },
+      bang() {
+        const a = A(); if (!a) return;
+        const t = a.currentTime;
+        noise(t, 0.05, "highpass", 2500, 0.7, 0.55);
+        noise(t, 0.4, "lowpass", 2600, 0.8, 0.5, 180);
+        osc("sine", 150, t, 0.004, 0.55, 0.32, 40);
+        noise(t + 0.15, 0.32, "lowpass", 900, 0.7, 0.09, 200);   // and its echo down the street
+        noise(t + 0.32, 0.32, "lowpass", 700, 0.7, 0.045, 160);
+      },
+      snap() { const a = A(); if (!a) return; const t = a.currentTime; noise(t, 0.04, "highpass", 3800, 1, 0.24); osc("triangle", 760, t, 0.002, 0.09, 0.13, 220); },
+      plop() { const a = A(); if (!a) return; const t = a.currentTime; osc("sine", 540, t, 0.004, 0.24, 0.16, 140); noise(t + 0.02, 0.24, "bandpass", 1200, 1.2, 0.13, 500); },
+      shatter() {
+        const a = A(); if (!a) return;
+        const t = a.currentTime;
+        noise(t, 0.36, "highpass", 3000, 0.8, 0.32, 6500);
+        for (let i = 0; i < 16; i++) osc("sine", 2200 + Math.random() * 4800, t + Math.random() * 0.26, 0.002, 0.05 + Math.random() * 0.05, 0.06 + Math.random() * 0.13);
+      },
+      thud() { const a = A(); if (!a) return; const t = a.currentTime; osc("sine", 95, t, 0.005, 0.55, 0.5, 36); noise(t, 0.07, "highpass", 2000, 0.8, 0.28); },
+      // Three slow falling whistled notes, for "Goodnight, cowboy".
+      farewell() {
+        const a = A(); if (!a) return;
+        const t = a.currentTime + 0.05;
+        [[76, 0, 0.5], [72, 0.6, 0.5], [69, 1.2, 1.4]].forEach(([m, dt, d]) => osc("sine", 440 * Math.pow(2, (m - 69) / 12), t + dt, 0.05, 0.1, d));
+      },
       chime() {
         const a = A(); if (!a) return;
         const t = a.currentTime + 0.14;
@@ -182,7 +269,7 @@
   const hw = (y) => GEO.thw + (GEO.bhw - GEO.thw) * (y - GEO.top) / (GEO.bot - GEO.top);
   const yOf = (L) => GEO.bot - (GEO.bot - GEO.top) * L;
 
-  function glassSVG(ticks) {
+  function glassSVG(ticks, shot) {
     let t = "";
     if (ticks) {
       for (let k = 1; k < 8; k++) {
@@ -195,18 +282,20 @@
       <path class="g-base" d="M46 290 Q120 304 194 290 L195 312 Q120 326 45 312 Z"/>
       <path class="g-thin" d="M26 12 L54 286 Q120 298 186 286 L214 12"/>
       <path class="g-hi" d="M38 42 L55 250"/><path class="g-hi s" d="M33 22 L34.5 31"/>${t}
+      ${shot ? `<g transform="translate(120 223) scale(1.6)">${Duel.shotGlass()}</g>` : ""}
       <path class="g-edge" d="M20 10 L45 312 Q120 326 195 312 L220 10"/>
       <ellipse class="g-edge" cx="120" cy="10" rx="100" ry="7"/>`;
   }
   // A small glass icon: used in the progress row, the tab and the mat.
-  function miniInner(L, sp) {
+  function miniInner(L, sp, shot) {
     L = Math.max(0, Math.min(1, L));
     const yT = 22.6 - 19.4 * L, xl = (y) => 3.4 + (y - 3.2) / 19.4 * 1.9, xr = (y) => 16.6 - (y - 3.2) / 19.4 * 1.9;
     const f = L > 0.01 ? `<path class="mg-f" d="M${xl(yT).toFixed(2)} ${yT.toFixed(2)}L${xr(yT).toFixed(2)} ${yT.toFixed(2)}L14.7 22.6Q10 23.6 5.3 22.6Z"/>` : "";
     const over = sp ? '<path class="mg-f" d="M2.2 2.3Q10 -1.8 17.8 2.3Z"/><path class="mg-f" d="M17.9 3.2Q19.4 6.5 19.4 8.4A1.5 1.5 0 0 1 16.4 8.4Q16.4 6.5 17.9 3.2Z"/>' : "";
-    return f + over + '<path class="mg-e" d="M2.4 2 L4.6 23.4 Q10 25.2 15.4 23.4 L17.6 2"/>';
+    const crack = shot ? '<path class="mg-x" d="M4.6 5.5 L8.6 10 L6.8 12.4 L11.6 16.6 L9.8 18.8 L13.8 22.4"/>' : "";   // a glass shot in a standoff
+    return f + over + '<path class="mg-e" d="M2.4 2 L4.6 23.4 Q10 25.2 15.4 23.4 L17.6 2"/>' + crack;
   }
-  const mini = (L, cls, sp) => `<svg class="mg ${cls}" viewBox="0 0 20 26" aria-hidden="true">${miniInner(L, sp)}</svg>`;
+  const mini = (L, cls, sp, shot) => `<svg class="mg ${cls}" viewBox="0 0 20 26" aria-hidden="true">${miniInner(L, sp, shot)}</svg>`;
 
   // ---------------------------------------------------------------- the liquid
   const Liquid = (() => {
@@ -466,7 +555,7 @@
       return n;
     };
     // A full glass with its base centre at 0,0, 140 tall, held by a hand that reaches in from the right.
-    function held(drink, surface, sleeve) {
+    function held(drink, surface, sleeve, shot) {
       const lq = -131, w = R(36 + 14 * (-lq / 140) - 3);
       const bubbles = [[-20, -60, 2.6], [9, -96, 2], [23, -40, 3], [-6, -114, 1.8], [-27, -96, 1.5], [14, -70, 1.7]]
         .map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${surface}" opacity=".8"/>`).join("");
@@ -475,13 +564,14 @@
       return `<path class="ch-gb" d="M-50 -140 L-36 -4 Q0 5 36 -4 L50 -140 Z"/>` +
         `<path style="fill:${drink}" d="M${-w} ${lq} L${w} ${lq} L33 -9 Q0 -1 -33 -9 Z"/>` +
         `<ellipse cx="0" cy="${lq}" rx="${w}" ry="3.6" style="fill:${surface}"/>${bubbles}` +
+        (shot ? `<g transform="translate(0 -50)">${Duel.shotGlass()}</g>` : "") +
         `<path class="ch-base" d="M-36.8 -17 Q0 -9 36.8 -17 L36 -4 Q0 5 -36 -4 Z"/><path class="ch-hi" d="M-39 -122 L-30 -34"/>` +
         `<path class="ch-e" d="M-50 -140 L-36 -4 Q0 5 36 -4 L50 -140"/><ellipse class="ch-e" cx="0" cy="-140" rx="50" ry="4.5"/>` +
         `<g class="ch-hand"><path class="ch-skin" d="M34 -44 L68 -44 L112 260 L74 260 Z"/>` +
         `<path class="ch-sl" style="fill:${sleeve}" d="M29 32 L85 22 L150 640 L80 640 Z"/>` +
         `<rect class="ch-skin" x="28" y="-96" width="44" height="74" rx="19"/>${fingers}</g>`;
     }
-    function scene(f) {
+    function scene(f, opts) {
       const ray = (i) => {
         const a0 = (i / 14) * 2 * Math.PI, a1 = a0 + 0.19, X = (a) => R(180 + 1500 * Math.cos(a)), Y = (a) => R(140 + 1500 * Math.sin(a));
         return `M180 140L${X(a0)} ${Y(a0)}L${X(a1)} ${Y(a1)}Z`;
@@ -494,9 +584,9 @@
         <rect class="ch-bar" x="-2000" y="430" width="4360" height="2000"/><rect class="ch-bar-top" x="-2000" y="430" width="4360" height="7"/>
         <g class="ch-mv-a" style="${at(LEFT)}"><g transform="translate(${LEFT[0]} ${LEFT[1]}) rotate(18) scale(-1 1)">${held("#4BE3A3", "#C6F6DE", "#EE3524")}</g></g>
         <g class="ch-mv-b" style="${at(RIGHT)}"><g transform="translate(${RIGHT[0]} ${RIGHT[1]}) rotate(-18)">${held("#FF8A7D", "#FFD3CC", "#2F6FED")}</g></g>
-        <g class="ch-mv-you" style="${at(YOU)}"><g transform="translate(${YOU[0]} ${YOU[1]})">${held("var(--liq)", "var(--liq-top)", "var(--counter-top)")}</g></g>
+        <g class="ch-mv-you" style="${at(YOU)}"><g transform="translate(${YOU[0]} ${YOU[1]})">${held("var(--liq)", "var(--liq-top)", "var(--counter-top)", opts.shot)}</g></g>
         <g class="ch-fx"></g>
-        <text class="ch-sub" x="180" y="488" text-anchor="middle">${f >= 0.9995 ? "Exactly to the brim" : "The best these cards can do"}</text>
+        <text class="ch-sub" x="180" y="488" text-anchor="middle">${esc(opts.line || (f >= 0.9995 ? "Exactly to the brim" : "The best these cards can do"))}</text>
         <g transform="translate(180 62) rotate(-6)"><g class="ch-lab">
           <rect class="ch-lab-sh" x="-112" y="-31" width="224" height="70" rx="22"/>
           <rect class="ch-lab-bg" x="-112" y="-37" width="224" height="70" rx="22"/>
@@ -531,12 +621,12 @@
         }
       });
     }
-    function play(f) {
+    function play(f, opts) {
       close(true);
       const n = document.createElement("div");
       n.className = "cheers";
       n.setAttribute("aria-hidden", "true");
-      n.innerHTML = scene(f);
+      n.innerHTML = scene(f, opts || {});
       document.body.appendChild(n);
       el = n;
       n.addEventListener("click", () => close());
@@ -588,6 +678,430 @@
     return { play, close };
   })();
 
+  // ---------------------------------------------------------------- the trivia standoff
+  // Once a glass is 70% full you can call a standoff. A shot holding the rest of the glass hangs from a
+  // beam over a western street, and one question with four answers stands between you and it.
+  // Answer right within 23 seconds and your revolver cuts the rope: the shot drops into your glass and
+  // fills it. Answer wrong, or run out of time, and you hit your own glass: that ends today's round,
+  // and every glass scores zero. In a practice glass it only costs that glass.
+  const Duel = (() => {
+    const SECS = 23, R = (n) => Math.round(n * 10) / 10;
+    // Points in the scene's 360 x 470 units: where the rope hangs from the beam, where the bullet cuts
+    // it, the hanging shot's rim, the base of your glass and the revolver's grip.
+    const BEAM = [120, 28], CUT = 96, SHOT = 170, GLASS = [120, 448], PIVOT = [300, 462], HIT = [120, 392];
+    let el = null, q = null, deck = null, info = null, raf = 0, deadline = 0, started = 0, lastSec = 0;
+    let music = null, over = true, timers = [], keys = null;
+    const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const make = (tag, attrs) => {
+      const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      return n;
+    };
+    const tween = (ms, fn) => {
+      const s0 = performance.now();
+      const step = (now) => { const t = Math.min(1, (now - s0) / ms); fn(t); if (t < 1 && el) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    };
+    const levelOf = (g, st) => total(g, st) / g.target;
+    const plusTxt = (L) => "+" + (Math.ceil((1 - L) * 1000 - 1e-6) / 10).toFixed(1) + "%";
+    const keyOf = (g) => (PR ? `p-${g.deck}-${g.target}-${g.cards.join(".")}` : `${DAY}-${S.cur}-${g.deck}`);
+    const question = (g) => E.standoffQuestion(deckOf(g), g.cards, keyOf(g));
+    // The revolver's angle so its barrel (36 units off the grip) lines up on a point, and where its muzzle is.
+    const aim = (T) => {
+      const vx = T[0] - PIVOT[0], vy = T[1] - PIVOT[1], d = Math.hypot(vx, vy);
+      return (Math.atan2(-vy, -vx) - Math.asin(36 / d)) * 180 / Math.PI;
+    };
+    const muzzle = (deg) => {
+      const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      return [PIVOT[0] - 116 * c + 36 * s, PIVOT[1] - 116 * s - 36 * c];
+    };
+    const AIM = aim([BEAM[0], CUT]);
+    const gunAt = (deg, dx, dy) => `translate(${PIVOT[0] + (dx || 0)}px, ${PIVOT[1] + (dy || 0)}px) rotate(${R(deg)}deg)`;
+
+    function can(g, st) {
+      if (!g || !st || st.sv || st.so || st.eye) return false;
+      const L = levelOf(g, st);
+      return L >= 0.7 && L < 1 - 1e-9;
+    }
+
+    // ---- drawing
+    // A shot glass with its rim centred on 0,0, 38 tall.
+    const shotGlass = () => `<path class="w-sg" d="M-17 0 L-13 38 L13 38 L17 0 Z"/><path style="fill:var(--liq-deep)" d="M-14.6 6 L-12.2 34 L12.2 34 L14.6 6 Z"/>` +
+      `<ellipse cx="0" cy="6" rx="14.6" ry="2" style="fill:var(--liq-top)"/><path class="w-sge" d="M-17 0 L-13 38 L13 38 L17 0"/><ellipse class="w-sge" cx="0" cy="0" rx="17" ry="2.6"/>`;
+    // Your glass in the scene: base centre at 0,0, 130 tall, filled to L.
+    const ghw = (y) => 33 + 13 * (-y / 130);
+    function liquid(L) {
+      const ys = -(6 + 118 * Math.max(0, Math.min(1, L))), w = R(ghw(ys) - 3);
+      return { d: `M${-w} ${R(ys)} L${w} ${R(ys)} L30 -8 Q0 -1 -30 -8 Z`, ys: R(ys), w };
+    }
+    function setLevel(L) {
+      if (!el) return;
+      const l = liquid(L), p = el.querySelector(".w-liq"), e = el.querySelector(".w-surf");
+      p.setAttribute("d", l.d); e.setAttribute("cy", l.ys); e.setAttribute("rx", l.w);
+    }
+    function scene(L, plus) {
+      const l = liquid(L);
+      const town = [
+        // far left and far right, for wide screens
+        '<path d="M-330 330 V284 H-318 V274 H-262 V284 H-250 V330 Z"/><path d="M-246 330 V292 L-214 270 L-182 292 V330 Z"/><path d="M-178 330 V268 H-112 V330 Z"/>',
+        '<path d="M-108 330 V286 H-100 V278 H-58 V286 H-50 V330 Z"/><rect class="w-win" x="-96" y="296" width="12" height="14"/><rect class="w-win" x="-72" y="296" width="12" height="14"/>',
+        '<path d="M380 330 V280 H392 V270 H452 V280 H464 V330 Z"/><path d="M468 330 V296 L500 274 L532 296 V330 Z"/><path d="M536 330 V262 H602 V330 Z"/><path d="M606 330 V288 H660 V330 Z"/>',
+        // water tower
+        '<path d="M-38 330 L-30 262 M-2 330 L-10 262 M-34 298 H-6" class="w-leg"/><path d="M-44 262 V236 Q-20 222 4 236 V262 Z"/><path d="M-46 238 L-20 220 L6 238 Z"/>',
+        // general store
+        '<path d="M14 330 V276 H24 V268 H78 V276 H88 V330 Z"/><rect class="w-win" x="24" y="292" width="15" height="17"/><rect class="w-win" x="63" y="292" width="15" height="17"/><rect class="w-win" x="44" y="300" width="14" height="30"/>',
+        // the saloon
+        '<path d="M92 330 V262 H104 V248 H178 V262 H190 V330 Z"/><rect class="w-sign" x="106" y="251" width="70" height="15" rx="2"/><text x="141" y="262" text-anchor="middle">SALOON</text>' +
+          '<rect x="90" y="289" width="102" height="5"/><rect class="w-win" x="102" y="270" width="13" height="14"/><rect class="w-win" x="167" y="270" width="13" height="14"/>' +
+          '<rect class="w-win" x="128" y="304" width="12" height="18"/><rect class="w-win" x="142" y="304" width="12" height="18"/>',
+        // bank
+        '<path d="M194 330 V270 Q221 254 248 270 V330 Z"/><rect class="w-win" x="202" y="286" width="11" height="20"/><rect class="w-win" x="229" y="286" width="11" height="20"/>',
+        // a house
+        '<path d="M252 330 V288 L280 266 L308 288 V330 Z"/><rect class="w-win" x="273" y="298" width="14" height="14"/>',
+        // a saguaro
+        '<path d="M330 330 V282 Q330 274 337 274 Q344 274 344 282 V330 Z"/><path d="M330 306 H322 Q316 306 316 298 V290 Q316 286 320 286 Q324 286 324 290 V298 H330 Z"/><path d="M344 300 H352 Q357 300 357 292 V284 Q357 280 353 280 Q349 280 349 284 V292 H344 Z"/>',
+      ].join("");
+      const fingers = [[-14, -6, 36, 12], [-15, 6, 36, 12], [-11, 18, 32, 11]].map(([x, y, w, h]) => `<rect class="ch-skin" x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`).join("");
+      return `<svg class="w-scene" viewBox="0 0 360 470" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<defs><linearGradient id="wsky" gradientUnits="userSpaceOnUse" x1="0" y1="-160" x2="0" y2="330"><stop offset="0" style="stop-color:var(--w-sky1)"/><stop offset="1" style="stop-color:var(--w-sky2)"/></linearGradient></defs>
+<rect x="-2000" y="-2000" width="4360" height="2340" fill="url(#wsky)"/>
+<g class="w-sun"><circle cx="262" cy="214" r="96" opacity=".16"/><circle cx="262" cy="214" r="64" opacity=".3"/><circle cx="262" cy="214" r="41"/></g>
+<path class="w-mesa" d="M-2000 340 V292 H-150 L-128 270 H-40 L-24 292 H14 L30 268 H118 L134 292 H196 L214 254 H318 L336 292 H520 L540 274 H640 L656 292 H2360 V340 Z"/>
+<g class="w-town">${town}</g>
+<rect class="w-ground" x="-2000" y="328" width="4360" height="2000"/>
+<path class="w-dust" d="M-60 350 H10 M150 362 H226 M262 348 H330 M40 396 H96 M214 410 H290 M-120 380 H-40 M380 372 H460 M480 404 H560"/>
+<g class="w-tumble" style="transform:translate(-150px,316px)"><circle class="w-tw" r="13"/><path class="w-tw" d="M-11 -4 Q0 -15 11 -2 Q4 9 -7 8 Q-13 0 -4 -7 Q7 -9 9 4 M-6 10 Q-12 2 -9 -8"/></g>
+<g style="transform:translate(${GLASS[0]}px,${GLASS[1]}px)">
+  <path class="w-wood" d="M-46 0 Q-51 52 -46 104 H46 Q51 52 46 0 Z"/><path class="w-grain" d="M-22 10 V104 M0 10 V104 M22 10 V104"/>
+  <path class="w-hoop" d="M-48 24 Q0 34 48 24 M-50 66 Q0 76 50 66"/><ellipse class="w-wood2" cx="0" cy="0" rx="46" ry="9"/></g>
+<g class="w-puddle" style="transform:translate(${GLASS[0]}px,${GLASS[1]}px)" opacity="0"><ellipse cx="0" cy="0" rx="40" ry="6.5" style="fill:var(--liq)"/></g>
+<g class="w-glass" style="transform:translate(${GLASS[0]}px,${GLASS[1]}px)">
+  <path class="ch-gb w-glassbody" d="M-46 -130 L-33 -4 Q0 4 33 -4 L46 -130 Z"/>
+  <path class="w-liq" style="fill:var(--liq)" d="${l.d}"/><ellipse class="w-surf" cx="0" cy="${l.ys}" rx="${l.w}" ry="3.2" style="fill:var(--liq-top)"/>
+  <g class="w-inshot" transform="translate(0 -44)" opacity="0">${shotGlass()}</g>
+  <path class="ch-base" d="M-33.6 -15 Q0 -8 33.6 -15 L33 -4 Q0 4 -33 -4 Z"/><path class="ch-hi" d="M-37 -112 L-28 -30"/>
+  <path class="ch-e" d="M-46 -130 L-33 -4 Q0 4 33 -4 L46 -130"/><ellipse class="ch-e" cx="0" cy="-130" rx="46" ry="4.2"/></g>
+<g class="w-beam"><rect class="w-wood" x="-2000" y="-60" width="4360" height="${BEAM[1] + 60}"/><path class="w-grain" d="M-40 10 H60 M150 16 H290 M330 8 H420 M-200 16 H-90 M480 12 H600"/>
+  <circle class="w-hoop" cx="${BEAM[0]}" cy="${BEAM[1] + 2}" r="5"/></g>
+<g class="w-hang" style="transform:translate(${BEAM[0]}px,${BEAM[1]}px)">
+  <path class="w-rope w-r1" d="M0 0V${CUT - BEAM[1]}"/><path class="w-ropet w-r1" d="M0 0V${CUT - BEAM[1]}"/>
+  <g class="w-low">
+    <g class="w-lowx"><path class="w-rope" d="M0 ${CUT - BEAM[1]}V${SHOT - BEAM[1] + 2}"/><path class="w-ropet" d="M0 ${CUT - BEAM[1]}V${SHOT - BEAM[1] + 2}"/>
+      <path class="w-string" d="M0 ${CUT - BEAM[1] + 4} L16 ${CUT - BEAM[1] + 12}"/>
+      <g transform="translate(14 ${CUT - BEAM[1] + 8}) rotate(7)"><rect class="w-tag" x="0" y="0" width="74" height="28" rx="6"/><text class="w-tagt" x="37" y="20" text-anchor="middle">${esc(plus)}</text></g></g>
+    <g transform="translate(0 ${SHOT - BEAM[1]})">${shotGlass()}<path class="w-rope" d="M-17 2 Q0 8 17 2"/></g>
+  </g>
+</g>
+<g class="w-fx"></g>
+<g class="w-gun" style="transform:${gunAt(AIM)}">
+  <path class="w-sleeve" d="M24 38 L60 18 L262 236 L170 300 Z"/>
+  <rect class="ch-skin" x="0" y="-12" width="40" height="46" rx="15"/>
+  <path class="w-grip" d="M4 -30 C22 -26 30 -8 28 16 C27 32 14 38 4 33 C-4 28 -4 8 -8 -14 Z"/><path class="w-gripl" d="M6 -14 L17 22 M13 -19 L23 14"/>
+  ${fingers}
+  <path class="w-tg" d="M-21 -16 Q-23 3 -8 3"/>
+  <path class="w-metal" d="M-20 -46 L6 -44 L10 -29 L-4 -17 L-22 -16 Z"/><path class="w-metal2" d="M2 -41 L14 -55 L19 -51 L8 -36 Z"/>
+  <rect class="w-metal" x="-48" y="-49" width="30" height="27" rx="4"/><path class="w-flute" d="M-45 -41 H-21 M-45 -30 H-21"/>
+  <rect class="w-metal" x="-116" y="-42" width="70" height="12" rx="2"/><rect class="w-metal2" x="-102" y="-30" width="56" height="6" rx="2"/>
+  <path class="w-metal2" d="M-112 -42 L-110 -48 L-105 -48 L-104 -42 Z"/>
+  <rect class="ch-skin" x="2" y="-31" width="30" height="11" rx="5.5" transform="rotate(26 2 -31)"/>
+  <g class="w-flash" opacity="0" transform="translate(-122 -36)"><path d="M0 0 L-30 -13 L-16 -3 L-44 0 L-16 3 L-30 13 Z" fill="#FFD84A"/><circle r="8" fill="#FFF8D6"/></g>
+</g>
+</svg>`;
+    }
+    function panel() {
+      const opts = q.options.map((o, k) => `<button class="wq-o" type="button" data-k="${k}"><i>${k + 1}</i><span>${esc(deck.items[o][0])}</span><em></em></button>`).join("");
+      return `<div class="wq"><div class="wq-in"><div class="wq-top"><b class="wq-tag">Trivia standoff</b>
+        <div class="wq-clock"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="wq-ring0" cx="22" cy="22" r="19"/><circle class="wq-ring" cx="22" cy="22" r="19"/></svg><b class="wq-t">${SECS}</b></div></div>
+        <p class="wq-ask" id="wqAsk">${esc(q.ask)}</p><div class="wq-opts">${opts}</div><p class="sr w-live" aria-live="assertive"></p></div></div>`;
+    }
+    // The small picture in the "are you sure?" panel.
+    function art(plus) {
+      return `<svg viewBox="0 0 260 150" aria-hidden="true"><rect class="w-wood" x="-6" y="-8" width="272" height="24" rx="3"/>
+        <path class="w-rope" d="M120 16 V72"/><path class="w-ropet" d="M120 16 V72"/>
+        <g transform="translate(128 34) rotate(7)"><rect class="w-tag" width="74" height="28" rx="6"/><text class="w-tagt" x="37" y="20" text-anchor="middle">${esc(plus)}</text></g>
+        <g transform="translate(120 72)">${shotGlass()}</g>
+        <g transform="translate(120 150) scale(.42)"><path class="ch-gb" d="M-46 -130 L-33 -4 Q0 4 33 -4 L46 -130 Z"/><path style="fill:var(--liq)" d="${liquid(0.72).d}"/>
+          <path class="ch-e" d="M-46 -130 L-33 -4 Q0 4 33 -4 L46 -130"/><ellipse class="ch-e" cx="0" cy="-130" rx="46" ry="4.2"/></g></svg>`;
+    }
+
+    // ---- the flow
+    function offer() {
+      const g = G(), st = GS();
+      if (busy || !can(g, st)) return;
+      const plus = plusTxt(levelOf(g, st));
+      $("#duelArt").innerHTML = art(plus);
+      $("#duelP").innerHTML = `A shot of <b>${plus}</b> hangs over your glass. Answer one question within ${SECS} seconds to shoot the rope: the shot drops in and your glass is full.`;
+      $("#duelW").innerHTML = PR ? "Get it wrong, or run out of time, and you hit your own glass. This practice glass is lost."
+        : "Get it wrong, or run out of time, and you hit your own glass. <b>That ends today's round: all three glasses score zero.</b>";
+      openDlg("dDuel");
+    }
+    function start() {
+      const d = $("#dDuel");
+      if (!d.hidden) closeDlg(d);
+      const g = G(), st = GS();
+      if (el || busy || !can(g, st)) return;
+      q = question(g);
+      if (!q) return;
+      deck = deckOf(g);
+      const L = levelOf(g, st);
+      info = { g, st, L, plus: plusTxt(L), glass: PR ? null : S.cur + 1, practice: !!PR };
+      busy = true;
+      st.shot = Math.round((1 - L) * 100000) / 100000;
+      if (!PR) { st.duel = 1; save(); }
+      track("standoff_started", { mode: PR ? "practice" : "daily", day: PR ? null : DAY, glass: info.glass, deck: g.deck, fill: Math.round(L * 1000) / 1000 });
+      build();
+    }
+    const announce = (t) => { const l = el && el.querySelector(".w-live"); if (l) { l.textContent = ""; setTimeout(() => (l.textContent = t), 40); } };
+    function build() {
+      over = false; lastSec = 0;
+      const n = document.createElement("div");
+      n.className = "wild";
+      n.setAttribute("role", "dialog"); n.setAttribute("aria-modal", "true"); n.setAttribute("aria-labelledby", "wqAsk");
+      n.innerHTML = scene(info.L, info.plus) + panel() + '<svg class="w-top" aria-hidden="true"></svg><div class="w-night" hidden></div>';
+      for (const c of document.body.children) if (c.tagName !== "SCRIPT") c.setAttribute("inert", "");
+      document.body.appendChild(n);
+      el = n;
+      n.querySelectorAll(".wq-o").forEach((b) => b.addEventListener("click", () => answer(+b.dataset.k)));
+      keys = (e) => { if (over) return; const k = "1234".indexOf(e.key); if (k >= 0) { e.preventDefault(); answer(k); } };
+      document.addEventListener("keydown", keys);
+      music = Sound.western(SECS + 1.1);
+      const moving = motionOK() && !!n.animate, wait = moving ? 820 : 120;
+      if (moving) intro();
+      later(() => {
+        if (over) return;
+        started = performance.now(); deadline = started + SECS * 1000;
+        raf = requestAnimationFrame(tick);
+        const b = n.querySelector(".wq-o"); if (b) b.focus({ preventScroll: true });
+      }, wait);
+      announce(`Trivia standoff. ${q.ask} ${q.options.map((o, k) => `${k + 1}, ${deck.items[o][0]}.`).join(" ")} You have ${SECS} seconds.`);
+    }
+    function intro() {
+      const n = el, go = (s, kf, o) => { const x = n.querySelector(s); if (x) x.animate(kf, Object.assign({ fill: "both" }, o)); };
+      n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+      go(".w-sun", [{ transform: "translateY(46px)" }, { transform: "none" }], { duration: 760, easing: "cubic-bezier(.2,.8,.3,1)" });
+      go(".w-town", [{ transform: "translateY(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 560, delay: 60, easing: "cubic-bezier(.2,.8,.3,1)" });
+      go(".w-beam", [{ transform: "translateY(-100px)" }, { transform: "none" }], { duration: 440, delay: 120, easing: "cubic-bezier(.2,.9,.3,1.15)" });
+      go(".wq", [{ transform: "translateY(105%)" }, { transform: "none" }], { duration: 480, delay: 260, easing: "cubic-bezier(.2,.9,.3,1)" });
+      go(".w-gun", [{ transform: gunAt(AIM, 150, 190) }, { transform: gunAt(AIM) }], { duration: 560, delay: 300, easing: "cubic-bezier(.2,.9,.3,1)" });
+      const h = n.querySelector(".w-hang"), home = `translate(${BEAM[0]}px, ${BEAM[1]}px)`;
+      h.animate([{ transform: `translate(${BEAM[0]}px, -260px) rotate(0deg)` }, { transform: `${home} rotate(6deg)` }], { duration: 560, delay: 160, easing: "cubic-bezier(.2,.9,.3,1.1)", fill: "backwards" })
+        .onfinish = () => { if (el && !over) h.animate([{ transform: `${home} rotate(6deg)` }, { transform: `${home} rotate(-4deg)` }], { duration: 1500, iterations: Infinity, direction: "alternate", easing: "ease-in-out" }); };
+      later(() => { if (el && !over) n.querySelector(".w-gun").animate([{ transform: gunAt(AIM - 1.2) }, { transform: gunAt(AIM + 1.2) }], { duration: 1800, iterations: Infinity, direction: "alternate", easing: "ease-in-out" }); }, 880);
+      n.querySelector(".w-tumble").animate([{ transform: "translate(-150px, 316px) rotate(0deg)" }, { transform: "translate(560px, 316px) rotate(1080deg)" }], { duration: 7000, delay: 900, iterations: Infinity, easing: "linear" });
+    }
+    function tick() {
+      if (over || !el) return;
+      const rem = Math.max(0, deadline - performance.now()), sec = Math.ceil(rem / 1000);
+      el.querySelector(".wq-ring").style.strokeDashoffset = String(R(119.4 * (1 - rem / (SECS * 1000))));
+      if (sec !== lastSec) {
+        lastSec = sec;
+        el.querySelector(".wq-t").textContent = sec;
+        el.querySelector(".wq-clock").classList.toggle("low", sec <= 5);
+        if (sec === 10 || sec === 5) announce(`${sec} seconds left.`);
+      }
+      if (rem <= 0) { answer(-1); return; }
+      raf = requestAnimationFrame(tick);
+    }
+    function answer(k) {
+      if (over || !el) return;
+      over = true;
+      cancelAnimationFrame(raf);
+      if (music) { music.stop(); music = null; }
+      const won = k === q.answer, secs = started ? Math.round((performance.now() - started) / 100) / 10 : 0, { g, st } = info;
+      el.querySelectorAll(".wq-o").forEach((b, i) => {
+        b.disabled = true;
+        b.querySelector("em").textContent = val(deck, deck.items[q.options[i]][1]);
+        b.classList.toggle("right", i === q.answer);
+        b.classList.toggle("wrong", i === k && !won);
+        b.classList.toggle("dim", i !== q.answer && i !== k);
+      });
+      el.querySelector(".wq-tag").textContent = won ? "Bullseye!" : k < 0 ? "Too slow!" : "Wrong!";
+      el.querySelector(".wq").classList.add(won ? "won" : "lost");
+      const right = deck.items[q.options[q.answer]][0];
+      announce(won ? `Right, ${right}. You shoot the rope.` : `${k < 0 ? "Time's up." : "Wrong."} The answer was ${right}.`);
+      // The outcome is saved before anything moves, so closing the page now can't undo it.
+      st.so = won ? "won" : "lost"; st.pick = k; st.sv = true; delete st.duel;
+      if (!PR) {
+        if (!won) { S.dead = S.cur; S.gl.forEach((x) => { if (!x.sv) { x.sv = true; x.skip = true; } }); }
+        save();
+      }
+      track(won ? "standoff_won" : "standoff_lost", { mode: PR ? "practice" : "daily", day: PR ? null : DAY, glass: info.glass, deck: g.deck,
+        fill: Math.round(info.L * 1000) / 1000, seconds: secs, timed_out: k < 0 });
+      if (won) win(); else lose();
+    }
+
+    // ---- right: cut the rope, the shot drops in
+    function freezeGun(deg) {
+      const gun = el.querySelector(".w-gun");
+      gun.getAnimations().forEach((a) => a.cancel());
+      gun.style.transform = gunAt(deg);
+      return gun;
+    }
+    function fire(deg, T) {
+      Sound.bang(); buzz([30, 30, 60]);
+      const gun = el.querySelector(".w-gun"), m = muzzle(deg), fx = el.querySelector(".w-fx");
+      if (motionOK() && gun.animate) {
+        gun.animate([{ transform: gunAt(deg) }, { transform: gunAt(deg + 10, 8, 7), offset: 0.22 }, { transform: gunAt(deg) }], { duration: 360, easing: "ease-out" });
+        el.querySelector(".w-flash").animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 120 });
+        const line = make("path", { class: "w-tracer", d: `M${R(m[0])} ${R(m[1])}L${T[0]} ${T[1]}` });
+        fx.appendChild(line);
+        line.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" });
+      }
+    }
+    function droplets(x, y, fill, n, spread, up) {
+      const fx = el.querySelector(".w-fx");
+      for (let i = 0; i < n; i++) {
+        const drop = make("circle", { cx: x, cy: y, r: R(2.4 + Math.random() * 3) });
+        drop.style.fill = fill;
+        fx.appendChild(drop);
+        const vx = (Math.random() - 0.5) * spread, vy = -(up * (0.6 + Math.random() * 0.6)), gr = 460;
+        drop.animate([0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => ({ offset: t, opacity: t < 0.7 ? 1 : (1 - t) / 0.3,
+          transform: `translate(${R(vx * t)}px, ${R(vy * t + gr * t * t / 2)}px)` })), { duration: 760, fill: "forwards" });
+      }
+    }
+    function cutRope(moving) {
+      Sound.snap();
+      const h = el.querySelector(".w-hang"), home = `translate(${BEAM[0]}px, ${BEAM[1]}px)`;
+      const cur = getComputedStyle(h).transform;
+      h.getAnimations().forEach((a) => a.cancel());
+      h.style.transform = home;
+      if (!moving) { el.querySelectorAll(".w-r1").forEach((r) => r.setAttribute("d", "M0 0V30")); return; }
+      if (cur && cur !== "none") h.animate([{ transform: cur }, { transform: home }], { duration: 170, easing: "ease-out" });
+      const len = CUT - BEAM[1];
+      tween(360, (t) => { const y = R(len - 38 * Math.sin(Math.min(1, t * 1.3) * Math.PI / 2) + 7 * Math.sin(t * Math.PI)); el.querySelectorAll(".w-r1").forEach((r) => r.setAttribute("d", `M0 0V${y}`)); });
+      el.querySelector(".w-lowx").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" });
+      el.querySelector(".w-low").animate([{ transform: "translateY(0px)" }, { transform: `translateY(${GLASS[1] - 44 - SHOT}px)` }], { duration: 430, easing: "cubic-bezier(.45,0,1,1)", fill: "forwards" });
+    }
+    function landShot(moving) {
+      el.querySelector(".w-low").style.visibility = "hidden";
+      el.querySelector(".w-inshot").setAttribute("opacity", "1");
+      Sound.plop(); buzz(25);
+      if (!moving) { setLevel(1); return; }
+      droplets(GLASS[0], GLASS[1] - 128, "var(--liq)", 10, 120, 170);
+      const L0 = info.L;
+      tween(560, (t) => setLevel(L0 + (1 - L0) * (1 - Math.pow(1 - t, 3))));
+      el.querySelector(".w-glass").animate([{ transform: `translate(${GLASS[0]}px, ${GLASS[1]}px)` },
+        { transform: `translate(${GLASS[0]}px, ${GLASS[1]}px) scale(1.05, .95)`, offset: 0.3 }, { transform: `translate(${GLASS[0]}px, ${GLASS[1]}px)` }], { duration: 320 });
+    }
+    function win() {
+      const moving = motionOK() && !!el.animate;
+      freezeGun(AIM);
+      if (!moving) {
+        Sound.bang(); cutRope(false); landShot(false);
+        later(finishWin, 1300);
+        return;
+      }
+      later(() => fire(AIM, [BEAM[0], CUT]), 140);
+      later(() => cutRope(true), 175);
+      later(() => landShot(true), 610);
+      later(finishWin, 2100);
+    }
+    function finishWin() {
+      close(() => {
+        Liquid.set(1, false); Liquid.serve(true);
+        reveal(true);
+        Cheers.play(1, { shot: true, line: "Shot to the brim" });
+      });
+    }
+
+    // ---- wrong: you hit your own glass
+    function lose() {
+      const moving = motionOK() && !!el.animate, toGlass = aim(HIT);
+      if (!PR) dayOver();
+      const gun = freezeGun(AIM);
+      if (!moving) {
+        Sound.bang(); Sound.shatter();
+        el.querySelector(".w-glass").style.opacity = "0";
+        el.querySelector(".w-puddle").setAttribute("opacity", "1");
+        later(night, 700);
+        return;
+      }
+      gun.animate([{ transform: gunAt(AIM) }, { transform: gunAt(toGlass - 6, -4, 4), offset: 0.75 }, { transform: gunAt(toGlass) }], { duration: 240, easing: "cubic-bezier(.5,0,.7,1)", fill: "forwards" });
+      later(() => { gun.getAnimations().forEach((a) => a.cancel()); gun.style.transform = gunAt(toGlass); fire(toGlass, HIT); }, 250);
+      later(shatter, 285);
+      later(shardFly, 430);
+      later(night, 1180);
+    }
+    function shatter() {
+      if (!el) return;
+      Sound.shatter();
+      el.querySelector(".w-glass").style.opacity = "0";
+      const pud = el.querySelector(".w-puddle"), at = `translate(${GLASS[0]}px, ${GLASS[1]}px)`;
+      pud.setAttribute("opacity", "1");
+      pud.animate([{ transform: `${at} scale(.2, 1)` }, { transform: `${at} scale(1, 1)` }], { duration: 420, easing: "ease-out", fill: "forwards" });
+      const fx = el.querySelector(".w-fx"), tri = () => { const a = () => R((Math.random() - 0.5) * 20); return `M${a()} ${a()}L${a()} ${a()}L${a()} ${a()}Z`; };
+      for (let i = 0; i < 13; i++) {
+        const x0 = GLASS[0] + (Math.random() - 0.5) * 84, y0 = GLASS[1] - 16 - Math.random() * 108;
+        const p = make("path", { class: "w-shard", d: tri() });
+        fx.appendChild(p);
+        const vx = (x0 - GLASS[0]) * 4.5 + (Math.random() - 0.5) * 120, vy = -(90 + Math.random() * 190), gr = 540, rot = (Math.random() - 0.5) * 900;
+        p.animate([0, 0.25, 0.5, 0.75, 1].map((t) => ({ offset: t, opacity: t < 0.7 ? 1 : (1 - t) / 0.3,
+          transform: `translate(${R(x0 + vx * t)}px, ${R(y0 + vy * t + gr * t * t / 2)}px) rotate(${R(rot * t)}deg)` })), { duration: 840, fill: "forwards" });
+      }
+      droplets(GLASS[0], GLASS[1] - 70, "var(--liq)", 14, 170, 180);
+    }
+    // One shard flies straight at you and cracks the screen.
+    function shardFly() {
+      if (!el) return;
+      const top = el.querySelector(".w-top"), W = el.clientWidth, H = el.clientHeight;
+      top.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      const r = el.querySelector(".w-glassbody").getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height * 0.45;
+      const sh = make("path", { class: "w-bigshard", d: "M0 -34 L24 6 L-4 30 L-20 2 Z" });
+      top.appendChild(sh);
+      sh.animate([{ transform: `translate(${R(x0)}px, ${R(y0)}px) scale(.35) rotate(0deg)` }, { transform: `translate(${R(W / 2)}px, ${R(H * 0.42)}px) scale(9) rotate(170deg)` }],
+        { duration: 380, easing: "cubic-bezier(.55,0,1,.6)", fill: "forwards" }).onfinish = () => impact(W, H);
+    }
+    function impact(W, H) {
+      if (!el) return;
+      const top = el.querySelector(".w-top"), cx = W / 2, cy = H * 0.42;
+      Sound.thud(); buzz([80, 40, 140]);
+      top.querySelectorAll(".w-bigshard").forEach((x) => x.remove());
+      let d = "";
+      for (let i = 0; i < 11; i++) {
+        let a = (i / 11) * Math.PI * 2 + Math.random() * 0.4, x = cx, y = cy;
+        const len = Math.max(W, H) * (0.35 + Math.random() * 0.4);
+        d += `M${R(x)} ${R(y)}`;
+        for (let k = 0; k < 5; k++) { a += (Math.random() - 0.5) * 0.6; x += Math.cos(a) * len / 5; y += Math.sin(a) * len / 5; d += `L${R(x)} ${R(y)}`; }
+      }
+      for (let i = 0; i < 9; i++) { const a0 = (i / 9) * Math.PI * 2, a1 = a0 + 0.62, rr = 24 + Math.random() * 12; d += `M${R(cx + rr * Math.cos(a0))} ${R(cy + rr * Math.sin(a0))}L${R(cx + rr * Math.cos(a1))} ${R(cy + rr * Math.sin(a1))}`; }
+      top.insertAdjacentHTML("beforeend", `<path class="w-crack0" d="${d}"/><path class="w-crack" d="${d}"/><rect class="w-flashw" x="0" y="0" width="${W}" height="${H}"/>`);
+      top.querySelector(".w-flashw").animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 280, fill: "forwards" });
+      el.animate([{ transform: "none" }, { transform: "translate(-10px, 6px)" }, { transform: "translate(8px, -6px)" }, { transform: "translate(-4px, 3px)" }, { transform: "none" }], { duration: 320 });
+    }
+    function night() {
+      if (!el) return;
+      const nb = el.querySelector(".w-night");
+      nb.hidden = false;
+      nb.innerHTML = `<div class="w-nightin"><h2>Goodnight, cowboy.</h2><p>${info.practice ? "You lost the standoff, and this practice glass with it." : `You lost the standoff on glass ${info.glass}. Today's round is over.`}</p>` +
+        `<button class="btn" type="button">${info.practice ? "Back to the bar" : "See your tab"}</button></div>`;
+      const go = nb.querySelector("button");
+      go.addEventListener("click", () => close(() => { if (info.practice) { showGame(); setupGlass(false); } else showTab(true); }, true));
+      if (motionOK() && nb.animate) {
+        nb.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1100, easing: "ease-in", fill: "both" });
+        nb.querySelector(".w-nightin").animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 700, delay: 1000, fill: "both", easing: "ease-out" });
+        later(() => Sound.farewell(), 1150);
+        later(() => go.focus({ preventScroll: true }), 1700);
+      } else { Sound.farewell(); go.focus({ preventScroll: true }); }
+      announce(`Goodnight, cowboy. ${info.practice ? "This practice glass is lost." : "Today's round is over."}`);
+    }
+    function close(after, now) {
+      if (!el) { if (after) after(); return; }
+      const n = el;
+      el = null; over = true;
+      timers.forEach(clearTimeout); timers = [];
+      cancelAnimationFrame(raf);
+      if (music) { music.stop(); music = null; }
+      document.removeEventListener("keydown", keys);
+      for (const c of document.body.children) c.removeAttribute("inert");
+      busy = false;
+      const done = () => { n.remove(); if (after) after(); };
+      if (now || !motionOK() || !n.animate) { done(); return; }
+      n.style.pointerEvents = "none";
+      n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: "ease-in", fill: "forwards" }).onfinish = done;
+    }
+    return { can, offer, start, question, shotGlass };
+  })();
+
   // ---------------------------------------------------------------- game screen
   function fitTot() {
     const el = $("#tot");
@@ -601,12 +1115,12 @@
     const el = $("#prog");
     if (PR) {
       const g = PR.glass, st = PR.st;
-      el.innerHTML = mini(st.sp ? 1 : total(g, st) / g.target, "cur" + (st.sp ? " sp" : ""), st.sp) + "<span>Practice glass, just for fun</span>";
+      el.innerHTML = mini(shownLevel(g, st), "cur" + (broken(st) ? " sp" : ""), !!st.sp, st.so === "lost") + "<span>Practice glass, just for fun</span>";
       return;
     }
     el.innerHTML = [0, 1, 2].map((i) => {
       const g = PLAN[i], st = S.gl[i];
-      return mini(st.sp ? 1 : total(g, st) / g.target, (st.sp ? "sp " : "") + (i === S.cur ? "cur" : st.sv ? "done" : "todo"), st.sp);
+      return mini(shownLevel(g, st), (broken(st) ? "sp " : "") + (i === S.cur ? "cur" : st.sv && !st.skip ? "done" : "todo"), !!st.sp, st.so === "lost");
     }).join("") + `<span>Glass ${S.cur + 1} of 3</span>`;
   }
   function buildCards(deal) {
@@ -664,18 +1178,22 @@
   function renderRead() {
     const g = G(), st = GS(), d = deckOf(g), tot = total(g, st), L = tot / g.target, hide = st.eye && !st.sv;
     const over = !st.sv && tot > g.target;
-    $("#tot").textContent = hide ? "?" : st.p.length ? E.fmt(d, tot) : "0";
-    $("#tot").classList.toggle("sp", over || !!st.sp);
+    $("#tot").textContent = hide ? "?" : st.p.length ? E.fmt(d, st.so === "won" ? g.target : tot) : "0";
+    $("#tot").classList.toggle("sp", over || broken(st));
     $("#of").innerHTML = "of <b>" + esc(E.fmtTarget(d, g.target)) + "</b>";
     const pct = $("#pct");
-    pct.classList.toggle("sp", !!st.sp || over);
-    pct.textContent = st.sp ? "Spilled over the rim" : over ? "Over the rim!" : hide ? (st.p.length ? "Pouring by eye" : "Empty glass") : !st.p.length ? "Empty glass" : pctTxt(L) + " full";
+    pct.classList.toggle("sp", broken(st) || over);
+    pct.textContent = st.so === "won" ? "100.0% full" : st.so === "lost" ? "Shot in a standoff" : st.sp ? "Spilled over the rim" : over ? "Over the rim!"
+      : hide ? (st.p.length ? "Pouring by eye" : "Empty glass") : !st.p.length ? "Empty glass" : pctTxt(L) + " full";
     let msg;
     if (!st.sv) {
       if (over) msg = "That's more than the glass holds.";
       else if (!st.p.length) msg = "Tap a card to pour it in. Serve when you're happy.";
       else if (hide) msg = "The numbers stay hidden until you serve.";
       else msg = `Room for <b>${esc(E.fmt(d, g.target - tot))}</b> more.`;
+    } else if (st.so) {
+      const qq = Duel.question(g), right = qq ? deckOf(g).items[qq.options[qq.answer]][0] : "";
+      msg = st.so === "won" ? `A shot of <b>+${(st.shot * 100).toFixed(1)}%</b> from the standoff filled it.` : `You hit your own glass. The answer was <b>${esc(right)}</b>.`;
     } else if (bestFound(g, st)) msg = "<b>That's the best possible mix.</b>";
     else msg = `Green dots mark the best mix: <b>${pctTxt(g.bestSum / g.target)}</b>.`;
     $("#last").innerHTML = msg;
@@ -683,6 +1201,8 @@
     if (!st.sv) { act.innerHTML = ICON_SERVE + "<span>Serve</span>"; act.disabled = !st.p.length || busy; }
     else { act.disabled = busy; act.innerHTML = "<span>" + (PR ? "Pour another" : S.cur < 2 ? "Next glass" : "See your tab") + "</span>"; }
     $("#act2").hidden = !(PR && st.sv);
+    const duel = $("#duel");
+    duel.hidden = !Duel.can(g, st); duel.disabled = busy;
     $("#game").classList.toggle("served", !!st.sv);
     fitTot();
   }
@@ -706,12 +1226,12 @@
     const g = G(), st = GS(), d = deckOf(g);
     if (!st.p.length && !st.sv) st.eye = !!SET.eye;
     $("#dayno").textContent = "No. " + DAY;
-    $("#gsvg").innerHTML = glassSVG(!(st.eye && !st.sv));
+    $("#gsvg").innerHTML = glassSVG(!(st.eye && !st.sv), st.so === "won");
     $("#ttl").textContent = E.title(d, g.target);
     $("#foot").innerHTML = `Numbers: <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.source)}</a>.`;
     renderProg(); buildCards(deal); renderRead();
     showStamp(st.sv ? verdictOf(g, st) : null, false);
-    Liquid.set(st.sp ? 1 : total(g, st) / g.target, st.sp);
+    Liquid.set(shownLevel(g, st), !!st.sp);
   }
 
   function pour(j) {
@@ -763,7 +1283,7 @@
   }
   function reveal(animate) {
     const g = G(), st = GS(), v = verdictOf(g, st);
-    $("#gsvg").innerHTML = glassSVG(true);
+    $("#gsvg").innerHTML = glassSVG(true, st.so === "won");
     showStamp(v, animate);
     updateCards(); renderRead(); renderProg();
     // Every card you didn't pour turns over, one after another.
@@ -776,22 +1296,22 @@
       }
     }
     if (animate) {
-      const f = st.sp ? 0 : total(g, st) / g.target;
+      const f = fillOf(g, st);
       track("glass_served", { mode: PR ? "practice" : "daily", day: PR ? null : DAY, glass: PR ? null : S.cur + 1, deck: g.deck,
         fill: Math.round(f * 1000) / 1000, best_possible: Math.round(g.bestSum / g.target * 1000) / 1000, spilled: !!st.sp,
-        brim: f >= 0.995, best_found: bestFound(g, st), cards_poured: st.p.length, pour_by_eye: !!st.eye });
+        brim: f >= 0.995 && !st.so, best_found: bestFound(g, st), cards_poured: st.p.length, pour_by_eye: !!st.eye, standoff: st.so || null });
     }
     if (!PR && S.gl.every((x) => x.sv)) {
       const before = Object.keys(HIST).filter((k) => +k !== DAY);
       record();
       if (animate) {
         const { fills, score } = dayScore(), s = stats();
-        track("day_finished", { day: DAY, score: Math.round(score * 10) / 10, brims: fills.filter((x) => x >= 0.995).length,
+        track("day_finished", { day: DAY, score: Math.round(score * 10) / 10, brims: brimsOf(fills),
           spills: S.gl.filter((x) => x.sp).length, best_mixes: [0, 1, 2].filter((i) => bestFound(PLAN[i], S.gl[i])).length,
-          first_day: !before.length, played_yesterday: !!HIST[DAY - 1], streak: s.streak, days_played: s.played });
+          standoff_death: false, standoffs_won: S.gl.filter((x) => x.so === "won").length, first_day: !before.length, played_yesterday: !!HIST[DAY - 1], streak: s.streak, days_played: s.played });
       }
     }
-    say(`${v.text.replace("!", ".")} ${st.sp ? "This glass scores zero." : pctTxt(total(g, st) / g.target) + " full."} ${bestFound(g, st) ? "You found the best possible mix." : "The best possible mix reached " + pctTxt(g.bestSum / g.target) + "."}`);
+    say(`${v.text.replace("!", ".")} ${broken(st) ? "This glass scores zero." : pctTxt(fillOf(g, st)) + " full."} ${st.so ? "" : bestFound(g, st) ? "You found the best possible mix." : "The best possible mix reached " + pctTxt(g.bestSum / g.target) + "."}`);
   }
   function slide(dir, done) {
     const b = $("#gbox");
@@ -807,6 +1327,7 @@
     const st = GS();
     if (busy || !st.sv) return;
     if (PR) { newPractice(); return; }
+    if (dead()) { showTab(true); return; }
     if (S.cur < 2) {
       busy = true; renderRead();
       slide(-1, () => {
@@ -840,7 +1361,7 @@
   }
   function coasterSVG(score, fills) {
     const ring = `BRIM ✦ NO. ${DAY} ✦ ${longDate(DAY).toUpperCase()} ✦ `;
-    const glasses = [0, 1, 2].map((i) => `<g transform="translate(${112 + i * 34} 186) scale(1.5)">${miniInner(S.gl[i].sp ? 1 : fills[i], S.gl[i].sp).replace(/class="mg-f"/g, `class="mg-f${S.gl[i].sp ? " c-sp" : ""}"`)}</g>`).join("");
+    const glasses = [0, 1, 2].map((i) => `<g transform="translate(${112 + i * 34} 186) scale(1.5)"${S.gl[i].skip ? ' opacity=".42"' : ""}>${miniInner(shownLevel(PLAN[i], S.gl[i]), !!S.gl[i].sp, S.gl[i].so === "lost").replace(/class="mg-f"/g, `class="mg-f${broken(S.gl[i]) ? " c-sp" : ""}"`)}</g>`).join("");
     return `<svg viewBox="0 0 320 320" aria-hidden="true">
       <path class="c-mat" d="${scallop(160, 160, 151, 30, 4)}"/>
       <circle class="c-ring" cx="160" cy="160" r="121"/>
@@ -849,21 +1370,28 @@
       <text class="c-logo" x="160" y="98" text-anchor="middle">Brim</text>
       <text class="c-score" x="160" y="166" text-anchor="middle">${score.toFixed(1)}%</text>
       <g class="mg">${glasses}</g>
-      <text class="c-tier" x="160" y="252" text-anchor="middle">${esc(tier(score))}</text></svg>`;
+      <text class="c-tier" x="160" y="252" text-anchor="middle">${esc(tierOf(score))}</text></svg>`;
   }
   // The shared result: one bar per glass showing how full it got, with no card names or numbers
   // that would spoil the day. Yellow fills, white is empty space, red is a spill;
   // ✨ marks a glass filled to the brim and 🎯 one where the best possible mix was found.
   function glassBar(i, f) {
-    if (S.gl[i].sp) return "🟥".repeat(10) + " spilled";
+    const st = S.gl[i];
+    if (st.skip) return "⬛".repeat(10) + " never poured";
+    if (st.sp) return "🟥".repeat(10) + " spilled";
+    if (st.so === "won") return "🟨".repeat(10) + " 100.0% 🤠 won a standoff";
+    if (st.so === "lost") {
+      const L = Math.min(1, total(PLAN[i], st) / PLAN[i].target), n = Math.min(9, Math.floor(L * 10 + 1e-9));
+      return "🟨".repeat(n) + "⬜".repeat(10 - n) + " " + pctTxt(L) + " 💀 lost a standoff";
+    }
     const full = f >= 0.995 ? 10 : Math.min(9, Math.floor(f * 10 + 1e-9));
     const marks = (f >= 0.995 ? " ✨" : "") + (bestFound(PLAN[i], S.gl[i]) ? " 🎯" : "");
     return "🟨".repeat(full) + "⬜".repeat(10 - full) + " " + pctTxt(f) + marks;
   }
   function shareText() {
-    const { fills, score } = dayScore(), streak = stats().streak;
-    return [`Brim No. ${DAY}: ${score.toFixed(1)}%`, ...[0, 1, 2].map((i) => glassBar(i, fills[i])),
-      streak >= 2 ? `🔥 ${streak}-day streak` : "", SHARE_URL].filter(Boolean).join("\n");
+    const { score } = dayScore(), streak = stats().streak;
+    return [`Brim No. ${DAY}: ${score.toFixed(1)}%${dead() ? " 💀" : ""}`, ...[0, 1, 2].map((i) => glassBar(i, fillOf(PLAN[i], S.gl[i]))),
+      dead() ? "Goodnight, cowboy." : "", streak >= 2 ? `🔥 ${streak}-day streak` : "", SHARE_URL].filter(Boolean).join("\n");
   }
   function tickNext() {
     const now = new Date(), nx = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -873,32 +1401,42 @@
   }
   function renderTab(drop) {
     const { fills, score } = dayScore();
-    const brims = fills.filter((f) => f >= 0.995).length, spills = S.gl.filter((x) => x.sp).length;
+    const brims = brimsOf(fills), spills = S.gl.filter((x) => x.sp).length;
+    const wins = S.gl.filter((x) => x.so === "won").length;
     const bests = [0, 1, 2].filter((i) => bestFound(PLAN[i], S.gl[i])).length;
     const co = $("#coaster");
     co.innerHTML = coasterSVG(score, fills);
-    co.setAttribute("aria-label", `Brim number ${DAY}: ${score.toFixed(1)} percent. ${tier(score)}.`);
+    co.setAttribute("aria-label", `Brim number ${DAY}: ${score.toFixed(1)} percent. ${tierOf(score)}.`);
     co.classList.remove("drop");
     if (drop && motionOK()) { void co.offsetWidth; co.classList.add("drop"); }
-    $("#tabT").textContent = tier(score) + ".";
+    $("#tabT").textContent = tierOf(score) + ".";
     const bits = [];
     if (brims) bits.push(brims === 1 ? "one glass to the brim" : `${words[brims]} glasses to the brim`);
     if (bests) bits.push(bests === 1 ? "one perfect mix" : `${words[bests]} perfect mixes`);
     if (spills) bits.push(spills === 1 ? "one spill" : `${words[spills]} spills`);
-    $("#tabP").textContent = `You averaged ${score.toFixed(1)}% across three glasses${bits.length ? ", with " + listAnd(bits) : ""}.`;
+    if (wins) bits.push(wins === 1 ? "one standoff won" : `${words[wins]} standoffs won`);
+    $("#tabP").textContent = dead() ? `You lost a trivia standoff on glass ${S.dead + 1}, so today's round is over and every glass scores zero.`
+      : `You averaged ${score.toFixed(1)}% across three glasses${bits.length ? ", with " + listAnd(bits) : ""}.`;
     $("#bCopyT").textContent = !IN_FRAME && COARSE && navigator.share ? "Share result" : "Copy result";
     $("#copied").textContent = "";
     tickNext();
     $("#rows").innerHTML = [0, 1, 2].map((i) => {
-      const g = PLAN[i], st = S.gl[i], d = deckOf(g), f = fillOf(g, st), best = new Set(g.best);
+      const g = PLAN[i], st = S.gl[i], d = deckOf(g), f = fillOf(g, st), best = new Set(g.best), bad = broken(st) || !!st.skip;
       const culprit = st.sp ? st.p[st.p.length - 1] : -1;
       const items = st.p.map((j) => {
         const idx = g.cards[j], it = d.items[idx], fact = E.fact(d, idx);
         return `<li class="${j === culprit ? "sp" : best.has(j) ? "x" : ""}"><b>${esc(it[0])}</b><em>${esc(val(d, it[1]))}</em>${fact ? `<small>${esc(fact)}</small>` : ""}</li>`;
       }).join("");
       const names = g.best.map((j) => d.items[g.cards[j]][0]);
-      const bm = bestFound(g, st) ? "<b>You poured the best possible mix.</b>" : `Best mix: <b>${esc(listAnd(names))}</b>, ${pctTxt(g.bestSum / g.target)}.`;
-      return `<article class="row">${mini(st.sp ? 1 : f, st.sp ? "sp" : "done", st.sp)}<h3>${esc(E.title(d, g.target))}</h3><div class="sc${st.sp ? " sp" : ""}">${st.sp ? "0%" : pctTxt(f)}</div><div class="vd">${esc(verdictOf(g, st).text.replace("!", ""))}</div><ul>${items}</ul><p class="bm">${bm}</p></article>`;
+      const shot = st.so === "won" ? `<li class="x"><b>A shot from the standoff</b><em>+${(st.shot * 100).toFixed(1)}%</em></li>` : "";
+      let bm = bestFound(g, st) ? "<b>You poured the best possible mix.</b>" : `Best mix: <b>${esc(listAnd(names))}</b>, ${pctTxt(g.bestSum / g.target)}.`;
+      if (st.skip) bm = "Never poured: the round ended before this glass.";
+      else if (st.so) {
+        const qq = Duel.question(g), right = qq ? d.items[qq.options[qq.answer]][0] : "";
+        bm = st.so === "won" ? `Standoff won. ${esc(qq ? qq.ask : "")} <b>${esc(right)}</b>.`
+          : `Standoff lost. ${esc(qq ? qq.ask : "")} The answer was <b>${esc(right)}</b>${st.pick === -1 ? " (time ran out)" : st.pick === -2 ? " (you left in the middle)" : ""}.`;
+      }
+      return `<article class="row">${mini(shownLevel(g, st), st.skip ? "todo" : bad ? "sp" : "done", !!st.sp, st.so === "lost")}<h3>${esc(E.title(d, g.target))}</h3><div class="sc${bad ? " sp" : ""}">${st.skip ? "–" : bad ? "0%" : pctTxt(f)}</div><div class="vd">${esc(verdictOf(g, st).text.replace("!", ""))}</div><ul>${items}${shot}</ul><p class="bm">${bm}</p></article>`;
     }).join("");
     const s = stats();
     $("#stat4").innerHTML = [[s.played, "Played"], [s.avg.toFixed(1), "Average"], [s.streak, "Streak"], [s.brims, "Brims"]].map(([b, t]) => `<div><b>${b}</b><span>${t}</span></div>`).join("");
@@ -970,16 +1508,16 @@
     x.textAlign = "right"; x.font = "600 34px Figtree"; x.fillText(longDate(DAY), W - 76, 168);
     x.textAlign = "center"; x.fillStyle = "#21104A";
     x.font = "800 250px Figtree"; x.fillText(score.toFixed(1) + "%", W / 2, 520);
-    x.font = "400 80px Shrikhand"; x.fillText(tier(score), W / 2, 640);
+    x.font = "400 80px Shrikhand"; x.fillText(tierOf(score), W / 2, 640);
     const CT = 1030;
     x.fillStyle = "#3B2580"; x.fillRect(0, CT, W, 34);
     x.fillStyle = "#21104A"; x.fillRect(0, CT + 34, W, H - CT - 34);
     const xs = [212, 540, 868];
     for (let i = 0; i < 3; i++) {
-      const sp = S.gl[i].sp;
-      paintGlass(x, xs[i], CT + 24, 0.84, sp ? 1 : fills[i], sp, P);
-      x.font = "800 62px Figtree"; x.fillStyle = sp ? "#FF8A7D" : "#FFF7D6";
-      x.fillText(sp ? "Spilled" : pctTxt(fills[i]), xs[i], CT + 150);
+      const st = S.gl[i], bad = broken(st) || !!st.skip;
+      paintGlass(x, xs[i], CT + 24, 0.84, shownLevel(PLAN[i], st), !!st.sp, P);
+      x.font = "800 62px Figtree"; x.fillStyle = bad ? "#FF8A7D" : "#FFF7D6";
+      x.fillText(st.skip ? "Never poured" : st.so === "lost" ? "Shot" : st.sp ? "Spilled" : pctTxt(fillOf(PLAN[i], st)), xs[i], CT + 150);
       x.font = "600 32px Figtree"; x.fillStyle = "#BBB0E6";
       x.fillText(deckOf(PLAN[i]).name, xs[i], CT + 198);
     }
@@ -1078,6 +1616,8 @@
     $("#shelf").addEventListener("click", (e) => { const b = e.target.closest(".card"); if (b && !b.disabled) pour(+b.dataset.j); });
     $("#act").addEventListener("click", () => { const st = GS(); if (st.sv) next(); else serve(); });
     $("#act2").addEventListener("click", () => showTab(false));
+    $("#duel").addEventListener("click", Duel.offer);
+    $("#duelGo").addEventListener("click", Duel.start);
     $("#home").addEventListener("click", (e) => {
       e.preventDefault();
       if (S.gl.every((g) => g.sv)) showTab(false);

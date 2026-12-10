@@ -235,6 +235,20 @@
     }
     return m.turns[k];
   }
+  // The trivia standoff's question: four things from the glass's own deck, none of them among its
+  // twelve cards, and "which is the most?" (or the least?). Seeded by key, so everyone playing the
+  // same glass gets the same question. The answer beats the runner-up by at least 5%, never a near-tie.
+  function standoffQuestion(deck, cards, key) {
+    const r = rng(hash("brim-standoff-" + key)), most = r() < 0.65;
+    const pool = deck.items.map((_, i) => i).filter((i) => !cards.includes(i));
+    for (let tries = 0; tries < 500; tries++) {
+      const pick = shuffle(pool.slice(), r).slice(0, 4), vs = pick.map((i) => deck.items[i][1]);
+      const order = [0, 1, 2, 3].sort((a, b) => (most ? vs[b] - vs[a] : vs[a] - vs[b]));
+      const lead = most ? vs[order[0]] / vs[order[1]] : vs[order[1]] / vs[order[0]];
+      if (lead >= 1.05 && new Set(pick.map((i) => deck.items[i][0])).size === 4) return { ask: deck.ask[most ? 0 : 1], most, options: pick, answer: order[0] };
+    }
+    return null;
+  }
   // The day's three glasses, in an order that changes daily.
   function dayPlan(decks, day) {
     const third = day < SPLIT ? { deck: decks.find(d => d.id === THIRD_BEFORE_SPLIT[day - 1]), k: 0 } : shelfPick(decks, thirdShelf(day), shelfIndex(thirdShelf(day), day));
@@ -321,6 +335,6 @@
     return "Half measures";
   }
 
-  const api = { rng, hash, makeGlass, dayPlan, pickDeck, thirdShelf, turn, subsetSums, bestUnder, fmt, fmtTarget, targetText, title, fact, ordinal, verdict, SHELVES, SPLIT, THIRD_BEFORE_SPLIT };
+  const api = { rng, hash, makeGlass, dayPlan, pickDeck, thirdShelf, standoffQuestion, turn, subsetSums, bestUnder, fmt, fmtTarget, targetText, title, fact, ordinal, verdict, SHELVES, SPLIT, THIRD_BEFORE_SPLIT };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.BrimEngine = api;
 })(typeof window !== "undefined" ? window : globalThis);
